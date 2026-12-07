@@ -9,6 +9,8 @@ follows [Keep a Changelog](https://keepachangelog.com/).
 
 ### Changed
 
+- The README is cut down to the pitch and a quick start; the reference
+  material moved to [docs/guide.md](docs/guide.md).
 - **Renamed to yoake.** The PyPI package and the import are both `yoake`
   (was `bastionguard` / `bastion`), the command is `yoake`, the default
   paths are `~/.yoake/` and `yoake_audit.jsonl`, and the environment
