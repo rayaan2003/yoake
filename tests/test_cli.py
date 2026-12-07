@@ -147,3 +147,52 @@ def test_verify_audit_against_the_dashboard_needs_the_api_key(tmp_path, capsys, 
     with pytest.raises(SystemExit):
         cli.main(["verify-audit", str(log), "--dashboard-url", "http://dash"])
     assert "YOAKE_DASHBOARD_API_KEY" in capsys.readouterr().err
+
+
+def test_digest_prints_what_was_stopped(tmp_path, capsys):
+    log = tmp_path / "audit.jsonl"
+    audit = AuditLogger(log_path=str(log))
+    audit.record("read_file", {}, "allowed", "")
+    audit.record("drop_table", {"table": "users"}, "blocked", "never in prod")
+
+    assert cli.main(["digest", str(log)]) == 0
+    out = capsys.readouterr().out
+    assert "Needs your attention (1)" in out
+    assert "drop_table" in out
+    assert "2 tool calls in 1 session" in out
+
+
+def test_digest_since_leaves_out_older_events(tmp_path, capsys):
+    log = tmp_path / "audit.jsonl"
+    AuditLogger(log_path=str(log)).record("drop_table", {}, "blocked", "no")
+    lines = [json.loads(line) for line in log.read_text().splitlines()]
+    lines[0]["timestamp"] -= 3 * 3600
+    log.write_text(json.dumps(lines[0]) + "\n")
+
+    assert cli.main(["digest", str(log), "--since", "2h"]) == 0
+    assert "No tool calls in this period." in capsys.readouterr().out
+    assert cli.main(["digest", str(log), "--since", "1d"]) == 0
+    assert "drop_table" in capsys.readouterr().out
+
+
+def test_digest_html_writes_a_page(tmp_path, capsys):
+    log = tmp_path / "audit.jsonl"
+    AuditLogger(log_path=str(log)).record("drop_table", {}, "blocked", "no")
+    page = tmp_path / "report.html"
+
+    assert cli.main(["digest", str(log), "--html", str(page)]) == 0
+    assert capsys.readouterr().out == f"wrote {page}\n"
+    assert "drop_table" in page.read_text()
+
+
+@pytest.mark.parametrize("bad", ["soon", "10", "h", "5w"])
+def test_digest_rejects_a_bad_since(tmp_path, capsys, bad):
+    with pytest.raises(SystemExit):
+        cli.main(["digest", str(tmp_path / "a.jsonl"), "--since", bad])
+    assert "isn't a duration" in capsys.readouterr().err
+
+
+def test_digest_of_a_missing_log_is_an_error(tmp_path, capsys):
+    with pytest.raises(SystemExit):
+        cli.main(["digest", str(tmp_path / "nope.jsonl")])
+    assert "nope.jsonl" in capsys.readouterr().err
