@@ -1,14 +1,14 @@
-from bastion.approval import (
+from yoake.approval import (
     ApprovalDecision,
     ApprovalHandler,
     ApprovalRequest,
     ConsoleApprovalHandler,
 )
-from bastion.audit import AuditLogger
-from bastion.config import PolicyConfigError, load_policy_from_yaml
-from bastion.guard import guard, guard_tools
-from bastion.policy import Action, PolicyEngine, Rule
-from bastion.scanning import (
+from yoake.audit import AuditLogger
+from yoake.config import PolicyConfigError, load_policy_from_yaml
+from yoake.guard import guard, guard_tools
+from yoake.policy import Action, PolicyEngine, Rule
+from yoake.scanning import (
     SensitiveContentBlocked,
     contains_pii,
     enforce_text_policy,

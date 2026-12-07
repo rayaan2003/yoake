@@ -5,6 +5,15 @@ follows [Keep a Changelog](https://keepachangelog.com/).
 
 ## [Unreleased]
 
+### Changed
+
+- **Renamed to yoake.** The PyPI package and the import are both `yoake`
+  (was `bastionguard` / `bastion`), the command is `yoake`, the default
+  paths are `~/.yoake/` and `yoake_audit.jsonl`, and the environment
+  variables start with `YOAKE_`. Nothing reads the old names: reinstall as
+  `yoake`, update imports, and move `~/.bastion/` to `~/.yoake/`. The
+  dashboard's session cookie is renamed too, so sign in again.
+
 ### Added
 
 - **Redacted approval requests.** `SlackApprovalHandler(redact_args=True)`
@@ -15,24 +24,24 @@ follows [Keep a Changelog](https://keepachangelog.com/).
   and the tool still get the raw args either way.
 - **Hash-chained audit log.** Every event now carries `chain_id`, `seq`,
   `prev_hash` and `hash` (SHA-256), linking the events from one
-  `AuditLogger`. `bastion verify-audit [FILE]` (default
-  `~/.bastion/audit.jsonl`) reports events that were edited, removed or
+  `AuditLogger`. `yoake verify-audit [FILE]` (default
+  `~/.yoake/audit.jsonl`) reports events that were edited, removed or
   reordered, by line, and exits 1 if any were. Events written by earlier
-  versions are counted and skipped. `bastion.audit_chain.verify_audit_log()`
+  versions are counted and skipped. `yoake.audit_chain.verify_audit_log()`
   is the same check from Python.
-- **`bastion verify-audit --dashboard-url`** also compares each chain with
+- **`yoake verify-audit --dashboard-url`** also compares each chain with
   the dashboard's copy, catching what the file alone can't: an event
   rewritten with its hash recomputed, and events cut from the end. Events
   the dashboard never received are reported as warnings and don't fail the
   check. New: `GET /api/chains/<chain_id>` on the dashboard and
-  `bastion.dashboard.fetch_chain_hashes()`.
+  `yoake.dashboard.fetch_chain_hashes()`.
 - **The dashboard keeps the hash chain.** `DashboardAuditSink` sends
   `chain_id`, `seq`, `prev_hash` and `hash`; the dashboard stores them
   (migrated on startup) and refuses, with a 409, an event that claims a
   seq its chain already has. The `/audit` page lists gaps and broken links
   in every chain, and filters by `chain_id`. Events from older SDKs are
   stored without chain fields, as before.
-- `bastion.scanning.redact_value()`: `redact()` applied throughout a
+- `yoake.scanning.redact_value()`: `redact()` applied throughout a
   JSON-like value. The audit log's arg redaction now uses it.
 
 ## [0.2.0] - 2026-11-06

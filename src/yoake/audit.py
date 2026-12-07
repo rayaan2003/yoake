@@ -15,8 +15,8 @@ from dataclasses import asdict, dataclass
 from pathlib import Path
 from typing import Any
 
-from bastion.audit_chain import event_hash
-from bastion.scanning import redact_value
+from yoake.audit_chain import event_hash
+from yoake.scanning import redact_value
 
 
 @dataclass
@@ -34,7 +34,7 @@ class AuditEvent:
     # Who approved or denied, on `approved` / `denied` events.
     approver: str = ""
     # Hash chain linking every event from one AuditLogger; see
-    # bastion.audit_chain.
+    # yoake.audit_chain.
     chain_id: str = ""
     seq: int = 0
     prev_hash: str = ""
@@ -58,17 +58,17 @@ def _jsonl_sink(path: Path) -> Sink:
 class AuditLogger:
     """Records every policy decision to `sink` (a local JSONL file by default).
 
-    redact_args: PII/secrets detected in tool-call args (see bastion.scanning)
+    redact_args: PII/secrets detected in tool-call args (see yoake.scanning)
     are masked in the logged copy. Policy evaluation and the tool itself
     still get the raw args — only what's written to the audit log changes.
 
-    Events are hash-chained (bastion.audit_chain), so `bastion verify-audit`
+    Events are hash-chained (yoake.audit_chain), so `yoake verify-audit`
     can tell if any were edited, removed or reordered.
     """
 
     def __init__(
         self,
-        log_path: str = "bastion_audit.jsonl",
+        log_path: str = "yoake_audit.jsonl",
         session_id: str | None = None,
         sink: Sink | None = None,
         *,

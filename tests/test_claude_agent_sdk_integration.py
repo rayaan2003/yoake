@@ -18,9 +18,9 @@ from claude_agent_sdk import (  # noqa: E402
     ToolPermissionContext,
 )
 
-from bastion import Action, AuditLogger, PolicyEngine, Rule  # noqa: E402
-from bastion.approval import ApprovalDecision, ApprovalHandler  # noqa: E402
-from bastion.integrations.claude_agent_sdk import (  # noqa: E402
+from yoake import Action, AuditLogger, PolicyEngine, Rule  # noqa: E402
+from yoake.approval import ApprovalDecision, ApprovalHandler  # noqa: E402
+from yoake.integrations.claude_agent_sdk import (  # noqa: E402
     guarded_can_use_tool,
     guarded_hooks,
 )
@@ -196,7 +196,7 @@ def test_hook_blocks_with_deny_decision_and_reason():
 
 def test_hook_allowed_call_expresses_no_opinion():
     # Not permissionDecision "allow": that would also skip the SDK's own
-    # permission checks, which bastion allowing a call shouldn't override.
+    # permission checks, which yoake allowing a call shouldn't override.
     actions: list[str] = []
     output = run_hook(_hook(_no_shell(), actions=actions), "Read", {"file_path": "/etc/hosts"})
     assert output == {}

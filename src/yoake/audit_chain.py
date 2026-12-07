@@ -44,7 +44,7 @@ class ChainFinding:
 class ChainReport:
     events: int
     chains: int
-    # Events with no hash: written before bastion chained events, or stripped.
+    # Events with no hash: written before yoake chained events, or stripped.
     # A stripped event still shows up as a gap in its chain.
     unchained: int
     breaks: list[ChainFinding]

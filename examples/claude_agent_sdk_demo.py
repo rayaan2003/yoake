@@ -1,6 +1,6 @@
-"""Claude Agent SDK demo — bastion enforcing policy through a PreToolUse hook.
+"""Claude Agent SDK demo — yoake enforcing policy through a PreToolUse hook.
 
-Requires: pip install bastionguard[claude-agent-sdk]
+Requires: pip install yoake[claude-agent-sdk]
 
 Running a full query (claude_agent_sdk.query(...) / ClaudeSDKClient) shells
 out to the Claude Code CLI and needs it installed and authenticated. This
@@ -15,8 +15,8 @@ import asyncio
 
 from claude_agent_sdk import ClaudeAgentOptions
 
-from bastion import Action, AuditLogger, PolicyEngine, Rule
-from bastion.integrations.claude_agent_sdk import guarded_hooks
+from yoake import Action, AuditLogger, PolicyEngine, Rule
+from yoake.integrations.claude_agent_sdk import guarded_hooks
 
 
 def build_options() -> ClaudeAgentOptions:
@@ -45,7 +45,7 @@ async def main() -> None:
     options = build_options()
     assert options.hooks is not None
     [callback] = options.hooks["PreToolUse"][0].hooks
-    print("Built ClaudeAgentOptions with a bastion PreToolUse hook.")
+    print("Built ClaudeAgentOptions with a yoake PreToolUse hook.")
 
     for tool_name, tool_input in [
         ("Read", {"file_path": "/etc/hosts"}),

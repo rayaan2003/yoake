@@ -5,16 +5,16 @@ from typing import Any
 
 import pytest
 
-from bastion import cli, mcp_proxy
-from bastion.approval import ApprovalHandler, AutoDenyHandler
-from bastion.approval.slack import SlackApprovalHandler
-from bastion.audit import AuditLogger
-from bastion.dashboard import DashboardApprovalHandler
+from yoake import cli, mcp_proxy
+from yoake.approval import ApprovalHandler, AutoDenyHandler
+from yoake.approval.slack import SlackApprovalHandler
+from yoake.audit import AuditLogger
+from yoake.dashboard import DashboardApprovalHandler
 
 
 @pytest.fixture
 def start_proxy(monkeypatch, tmp_path) -> Callable[..., ApprovalHandler]:
-    """Runs `bastion mcp-proxy` with the given flags up to the point it
+    """Runs `yoake mcp-proxy` with the given flags up to the point it
     would start the server, and returns the approval handler it built."""
     started: dict[str, Any] = {}
 
@@ -24,7 +24,7 @@ def start_proxy(monkeypatch, tmp_path) -> Callable[..., ApprovalHandler]:
 
     monkeypatch.setattr(mcp_proxy, "run_proxy", fake_run_proxy)
     monkeypatch.setenv("SLACK_BOT_TOKEN", "xoxb-fake")
-    monkeypatch.setenv("BASTION_DASHBOARD_API_KEY", "key")
+    monkeypatch.setenv("YOAKE_DASHBOARD_API_KEY", "key")
     policy = tmp_path / "policy.yaml"
     policy.write_text("default_action: allow\n")
 
@@ -102,7 +102,7 @@ def test_verify_audit_rejects_a_missing_file(tmp_path, capsys):
 
 
 def test_verify_audit_against_the_dashboard(tmp_path, capsys, monkeypatch):
-    from bastion import dashboard
+    from yoake import dashboard
 
     log = _chained_log(tmp_path / "audit.jsonl", 3)
     lines = log.read_text().splitlines(keepends=True)
@@ -115,7 +115,7 @@ def test_verify_audit_against_the_dashboard(tmp_path, capsys, monkeypatch):
         return {0: json.loads(lines[0])["hash"], 1: "h1", 2: "h2"}
 
     monkeypatch.setattr(dashboard, "fetch_chain_hashes", fake_fetch)
-    monkeypatch.setenv("BASTION_DASHBOARD_API_KEY", "key")
+    monkeypatch.setenv("YOAKE_DASHBOARD_API_KEY", "key")
 
     assert cli.main(["verify-audit", str(log), "--dashboard-url", "http://dash"]) == 1
     assert fetched == [("http://dash", "key", chain_id)]
@@ -127,12 +127,12 @@ def test_verify_audit_against_the_dashboard(tmp_path, capsys, monkeypatch):
 
 
 def test_verify_audit_warnings_dont_fail(tmp_path, capsys, monkeypatch):
-    from bastion import dashboard
+    from yoake import dashboard
 
     log = _chained_log(tmp_path / "audit.jsonl", 1)
     chain_id = json.loads(log.read_text())["chain_id"]
     monkeypatch.setattr(dashboard, "fetch_chain_hashes", lambda *_: {})
-    monkeypatch.setenv("BASTION_DASHBOARD_API_KEY", "key")
+    monkeypatch.setenv("YOAKE_DASHBOARD_API_KEY", "key")
 
     assert cli.main(["verify-audit", str(log), "--dashboard-url", "http://dash"]) == 0
     assert capsys.readouterr().out == (
@@ -143,7 +143,7 @@ def test_verify_audit_warnings_dont_fail(tmp_path, capsys, monkeypatch):
 
 def test_verify_audit_against_the_dashboard_needs_the_api_key(tmp_path, capsys, monkeypatch):
     log = _chained_log(tmp_path / "audit.jsonl", 1)
-    monkeypatch.delenv("BASTION_DASHBOARD_API_KEY", raising=False)
+    monkeypatch.delenv("YOAKE_DASHBOARD_API_KEY", raising=False)
     with pytest.raises(SystemExit):
         cli.main(["verify-audit", str(log), "--dashboard-url", "http://dash"])
-    assert "BASTION_DASHBOARD_API_KEY" in capsys.readouterr().err
+    assert "YOAKE_DASHBOARD_API_KEY" in capsys.readouterr().err

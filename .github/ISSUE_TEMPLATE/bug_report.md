@@ -15,7 +15,7 @@ labels: bug
 ```
 
 **Environment**
-- bastion version:
+- yoake version:
 - Python version:
 - Framework integration (LangGraph / OpenAI Agents SDK / Claude Agent SDK / none):
 - OS:

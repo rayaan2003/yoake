@@ -3,15 +3,15 @@ import contextlib
 
 import pytest
 
-from bastion import Action, AuditLogger, PolicyEngine, Rule, guard
-from bastion.approval import (
+from yoake import Action, AuditLogger, PolicyEngine, Rule, guard
+from yoake.approval import (
     ApprovalDecision,
     ApprovalHandler,
     ApprovalRequest,
     AutoDenyHandler,
 )
-from bastion.audit import AuditEvent
-from bastion.guard import BlockedByPolicy
+from yoake.audit import AuditEvent
+from yoake.guard import BlockedByPolicy
 
 
 def _guarded(fn, policy: PolicyEngine | None = None):
