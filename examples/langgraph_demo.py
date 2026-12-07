@@ -1,6 +1,6 @@
 """LangGraph demo — a tiny agent with a guarded tool node.
 
-Requires: pip install bastionguard[langgraph] langchain-openai (or any chat model)
+Requires: pip install yoake[langgraph] langchain-openai (or any chat model)
 
 Run: python examples/langgraph_demo.py
 """
@@ -8,9 +8,9 @@ Run: python examples/langgraph_demo.py
 from langchain_core.tools import tool
 from langgraph.graph import END, START, MessagesState, StateGraph
 
-from bastion import Action, AuditLogger, PolicyEngine, Rule
-from bastion.integrations.langgraph import guarded_tool_node
-from bastion.policy import arg_matches_regex
+from yoake import Action, AuditLogger, PolicyEngine, Rule
+from yoake.integrations.langgraph import guarded_tool_node
+from yoake.policy import arg_matches_regex
 
 
 @tool

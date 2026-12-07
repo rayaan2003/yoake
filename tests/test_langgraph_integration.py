@@ -9,8 +9,8 @@ pytest.importorskip("langchain_core")
 
 from langchain_core.tools import StructuredTool, tool
 
-from bastion import Action, AuditLogger, PolicyEngine, Rule
-from bastion.guard import BlockedByPolicy, guard_tools
+from yoake import Action, AuditLogger, PolicyEngine, Rule
+from yoake.guard import BlockedByPolicy, guard_tools
 
 
 def _block_deletes() -> PolicyEngine:

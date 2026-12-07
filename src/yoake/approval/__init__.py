@@ -2,7 +2,7 @@
 
 ApprovalHandler is the pluggable interface. ConsoleApprovalHandler is the
 default (prompts in the terminal) so the SDK works standalone with zero
-external services. Other channels: bastion.approval.slack, bastion.dashboard.
+external services. Other channels: yoake.approval.slack, yoake.dashboard.
 """
 
 from __future__ import annotations
@@ -42,7 +42,7 @@ class ApprovalHandler(ABC):
 
 class ConsoleApprovalHandler(ApprovalHandler):
     def request_approval(self, request: ApprovalRequest) -> ApprovalDecision:
-        print(f"\n[bastion] APPROVAL REQUIRED for tool '{request.tool_name}'")
+        print(f"\n[yoake] APPROVAL REQUIRED for tool '{request.tool_name}'")
         print(f"  args: {request.args}")
         print(f"  reason: {request.reason}")
         answer = input("  approve? [y/N]: ").strip().lower()

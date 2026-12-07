@@ -1,8 +1,8 @@
 import pytest
 
-from bastion import Action, PolicyConfigError, load_policy_from_yaml
-from bastion.config import policy_from_dict, policy_from_yaml_string
-from bastion.guard import BlockedByPolicy, guard
+from yoake import Action, PolicyConfigError, load_policy_from_yaml
+from yoake.config import policy_from_dict, policy_from_yaml_string
+from yoake.guard import BlockedByPolicy, guard
 
 
 def test_load_policy_from_yaml_file(tmp_path):

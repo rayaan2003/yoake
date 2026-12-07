@@ -1,9 +1,9 @@
 import pytest
 
-from bastion import Action, AuditLogger, PolicyEngine, Rule, guard
-from bastion.approval import ApprovalDecision, ApprovalHandler
-from bastion.guard import BlockedByPolicy
-from bastion.policy import any_arg_contains, arg_exceeds
+from yoake import Action, AuditLogger, PolicyEngine, Rule, guard
+from yoake.approval import ApprovalDecision, ApprovalHandler
+from yoake.guard import BlockedByPolicy
+from yoake.policy import any_arg_contains, arg_exceeds
 
 
 def make_audit(tmp_path):

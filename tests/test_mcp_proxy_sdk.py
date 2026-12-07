@@ -22,7 +22,7 @@ def _through_proxy(tmp_path: Path, policy_yaml: str) -> tuple[StdioServerParamet
     params = StdioServerParameters(
         command=sys.executable,
         args=[
-            "-m", "bastion", "mcp-proxy",
+            "-m", "yoake", "mcp-proxy",
             "--policy", str(policy),
             "--audit-log", str(audit_log),
             "--", sys.executable, NOTES_SERVER,

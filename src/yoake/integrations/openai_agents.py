@@ -2,8 +2,8 @@
 
 Usage:
 
-    from bastion import PolicyEngine, Rule, Action
-    from bastion.integrations.openai_agents import guarded_tools
+    from yoake import PolicyEngine, Rule, Action
+    from yoake.integrations.openai_agents import guarded_tools
 
     policy = PolicyEngine()
     policy.add_rule(Rule(tool_pattern="delete_*", action=Action.BLOCK, reason="destructive"))
@@ -23,7 +23,7 @@ SDK's `@function_tool` turns an exception into an error-string result
 An approval wait runs on a worker thread, so other tool calls and agents
 on the same event loop keep running while a human decides.
 
-Requires the `openai-agents` extra: pip install bastionguard[openai-agents]
+Requires the `openai-agents` extra: pip install yoake[openai-agents]
 """
 
 from __future__ import annotations
@@ -34,10 +34,10 @@ import uuid
 from collections.abc import Iterable
 from typing import TYPE_CHECKING, Any
 
-from bastion.approval import ApprovalHandler, ConsoleApprovalHandler
-from bastion.audit import AuditLogger
-from bastion.guard import describe_error, evaluate_and_record_async, record_outcome
-from bastion.policy import PolicyEngine
+from yoake.approval import ApprovalHandler, ConsoleApprovalHandler
+from yoake.audit import AuditLogger
+from yoake.guard import describe_error, evaluate_and_record_async, record_outcome
+from yoake.policy import PolicyEngine
 
 if TYPE_CHECKING:
     from agents import FunctionTool
@@ -59,7 +59,7 @@ def guarded_tools(
     except ImportError as e:
         raise ImportError(
             "openai-agents is required for this integration. "
-            "Install with: pip install bastionguard[openai-agents]"
+            "Install with: pip install yoake[openai-agents]"
         ) from e
 
     audit = audit or AuditLogger()

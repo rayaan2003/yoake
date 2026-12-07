@@ -1,4 +1,4 @@
-"""Client for the bastion dashboard (dashboard/ in this repo): ship audit
+"""Client for the yoake dashboard (dashboard/ in this repo): ship audit
 events, route approvals, and fetch policy over its HTTP API.
 
 Uses only the standard library (urllib) - no extra dependency required to
@@ -19,13 +19,13 @@ import urllib.parse
 import urllib.request
 from typing import Any
 
-from bastion.approval import ApprovalDecision, ApprovalHandler, ApprovalRequest
-from bastion.audit import AuditEvent
-from bastion.config import policy_from_yaml_string
-from bastion.policy import PolicyEngine
-from bastion.scanning import redact_value
+from yoake.approval import ApprovalDecision, ApprovalHandler, ApprovalRequest
+from yoake.audit import AuditEvent
+from yoake.config import policy_from_yaml_string
+from yoake.policy import PolicyEngine
+from yoake.scanning import redact_value
 
-_log = logging.getLogger("bastion")
+_log = logging.getLogger("yoake")
 
 # Enough to ride out a short dashboard outage without unbounded memory growth.
 _MAX_PENDING_EVENTS = 10_000
@@ -57,7 +57,7 @@ class DashboardAuditSink:
 
     Tool calls never wait on the dashboard and never fail because of it: a
     dashboard that is slow, down, or rejecting the API key gets a logged
-    warning (on the `bastion` logger) and the event is dropped. Policy
+    warning (on the `yoake` logger) and the event is dropped. Policy
     enforcement itself is local and unaffected. Pending events are flushed
     at interpreter exit, so short-lived scripts don't lose their last events.
     """
@@ -66,7 +66,7 @@ class DashboardAuditSink:
         self.url = f"{base_url.rstrip('/')}/api/events"
         self.api_key = api_key
         self._queue: queue.Queue[AuditEvent] = queue.Queue(maxsize=_MAX_PENDING_EVENTS)
-        self._worker = threading.Thread(target=self._run, name="bastion-audit-sink", daemon=True)
+        self._worker = threading.Thread(target=self._run, name="yoake-audit-sink", daemon=True)
         self._worker.start()
         atexit.register(self.flush)
 
@@ -171,7 +171,7 @@ class DashboardApprovalHandler(ApprovalHandler):
     reviewer approves/denies it from the /approvals page there. Fails
     closed (denies) if nobody responds within `timeout`.
 
-    redact_args: mask PII/secrets (see bastion.scanning) in the args sent
+    redact_args: mask PII/secrets (see yoake.scanning) in the args sent
     to the dashboard, so reviewers don't see them and the dashboard's
     database doesn't store them.
     """

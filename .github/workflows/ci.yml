@@ -67,9 +67,9 @@ jobs:
       DASHBOARD_PASSWORD: e2e-password
       DASHBOARD_SESSION_SECRET: e2e-session-secret-not-used-anywhere-else
       DASHBOARD_API_KEY: e2e-api-key
-      BASTION_E2E_URL: http://localhost:3000
-      BASTION_E2E_API_KEY: e2e-api-key
-      BASTION_E2E_PASSWORD: e2e-password
+      YOAKE_E2E_URL: http://localhost:3000
+      YOAKE_E2E_API_KEY: e2e-api-key
+      YOAKE_E2E_PASSWORD: e2e-password
     steps:
       - uses: actions/checkout@v4
         with:
