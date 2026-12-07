@@ -67,7 +67,9 @@ tests/                    pytest suite, one file per module — framework tests
 examples/                 runnable, dependency-minimal demos (one per integration)
 docs/                     architecture.md (how and why), roadmap.md (what's next)
 dashboard/                Next.js + Postgres app; see dashboard/README.md
-.github/workflows/        ci.yml (Python, dashboard build, dashboard e2e), publish.yml (PyPI on release)
+site/                     the project website: one static index.html, no build step
+.github/workflows/        ci.yml (Python, dashboard build, dashboard e2e), publish.yml (PyPI on release),
+                          pages.yml (site/ to GitHub Pages)
 ```
 
 New approval channels go in `approval/`, new audit destinations are a

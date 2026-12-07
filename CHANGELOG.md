@@ -16,6 +16,8 @@ follows [Keep a Changelog](https://keepachangelog.com/).
 
 ### Added
 
+- **Project website** at https://rayaan2003.github.io/yoake/, a static page
+  in `site/` deployed to GitHub Pages on every change to it.
 - **`yoake digest [FILE]`** reports what the agents behind an audit log
   did: blocked, denied and failed calls first (with args and the reason),
   then calls shadow rules would have stopped, totals, the most-used tools
