@@ -1,6 +1,6 @@
 # Architecture
 
-How bastion is put together and why. For what's planned, see
+How yoake is put together and why. For what's planned, see
 [roadmap.md](roadmap.md); for what has shipped, [CHANGELOG.md](../CHANGELOG.md).
 
 ## Request path
@@ -13,7 +13,7 @@ dashboard is optional and only ever sees the result.
 agent framework calls a tool          MCP client sends tools/call
         │                                     │
         ▼                                     ▼
-integrations/<framework>.py         mcp_proxy.py (bastion mcp-proxy)
+integrations/<framework>.py         mcp_proxy.py (yoake mcp-proxy)
         │
         ▼
 guard.evaluate_and_record()         the one enforcement core
@@ -46,7 +46,7 @@ dashboard/  Next.js + Postgres: audit log, approval queue, policy editor
 | `dashboard.py` | HTTP client for `dashboard/`: audit sink, approval handler, policy fetch |
 | `integrations/` | agent-framework adapters only |
 | `mcp_proxy.py` | stdio MCP proxy that checks `tools/call` and relays everything else |
-| `cli.py` | the `bastion` command (`mcp-proxy`, `verify-audit`) |
+| `cli.py` | the `yoake` command (`mcp-proxy`, `verify-audit`) |
 
 ### Where new things go
 
@@ -91,8 +91,8 @@ outage. Revisit (local spool + retry) if guaranteed delivery is needed.
 the tool runs and its outcome after, as separate events, rather than one
 event updated in place — sinks are append-only (JSONL, HTTP). The framework's
 own id is used where it has one (OpenAI `tool_call_id`, Claude `tool_use_id`)
-so bastion's log can be joined against the framework's traces. Outcomes are
-`completed`/`failed`, not success/error: bastion can only see whether the
+so yoake's log can be joined against the framework's traces. Outcomes are
+`completed`/`failed`, not success/error: yoake can only see whether the
 tool returned or raised, and the OpenAI Agents SDK converts exceptions into
 results by default.
 
@@ -112,7 +112,7 @@ its other fields, as canonical JSON (sorted keys, after a JSON round trip
 so it can be recomputed from the file). The chain covers the redacted args,
 since those are what's stored. Chains are keyed on their own id because
 callers choose session ids and several processes append to one file
-(`~/.bastion/audit.jsonl` behind several MCP proxies); a chain per session
+(`~/.yoake/audit.jsonl` behind several MCP proxies); a chain per session
 would need cross-process locking. `record()` holds a lock through the sink
 call so the file is in `seq` order. A plain hash, not an HMAC: no key to
 manage, and it catches edits and gaps by anyone who doesn't recompute the
@@ -127,7 +127,7 @@ event with the one before it in its chain (a SQL window over `seq`) and
 lists gaps and broken links. Recomputing the SDK's SHA-256 in TypeScript
 would mean reproducing Python's exact JSON, and JSONB plus JS numbers lose
 it (`1.0` comes back as `1`), so content is checked by comparing the two
-copies' hashes instead: `bastion verify-audit --dashboard-url` fetches each
+copies' hashes instead: `yoake verify-audit --dashboard-url` fetches each
 chain's `seq -> hash` (`GET /api/chains/<id>`, paged) and fails on a hash
 that differs or on dashboard events past the file's end. The comparison is
 done by the SDK, not the dashboard, so the side doing the checking is the
@@ -148,7 +148,7 @@ dashboard is unreachable, and refusing later events would lose more.
 **Claude Agent SDK enforces through a `PreToolUse` hook, not `can_use_tool`.**
 The SDK only consults `can_use_tool` when its own permission rules would
 prompt, so tools pre-allowed by `allowed_tools`/settings, and everything
-under `bypassPermissions`, never reached bastion. The hook runs for every
+under `bypassPermissions`, never reached yoake. The hook runs for every
 call. An allowed call returns no decision rather than `"allow"`, since a
 hook allow also skips the SDK's permission checks; the matcher uses
 `on_failure="block"` so a hook error blocks the call; policy and approval
@@ -178,7 +178,7 @@ sync and an async variant of each. Every async path (OpenAI Agents, both
 Claude Agent SDK entry points, async tools under `guard()`) goes through
 `evaluate_and_record_async()`, which evaluates policy on the event loop and
 moves only the approval wait to a thread, so allowed calls never touch a
-thread. That thread comes from bastion's own pool (32 threads), not the
+thread. That thread comes from yoake's own pool (32 threads), not the
 loop's default executor: the default pool is small and shared, the OpenAI
 Agents SDK runs sync tools on it, and a pending approval can hold a thread
 for minutes. More than 32 simultaneous pending approvals queue behind each
@@ -220,7 +220,7 @@ bot token, so it works from a plain script.
 
 **Policy YAML is validated in Python only.** The dashboard's policy editor
 checks YAML syntax; rule semantics (unknown condition types, missing
-fields) are checked by `bastion.config` when the SDK loads it, so the schema
+fields) are checked by `yoake.config` when the SDK loads it, so the schema
 lives in one place.
 
 ## Dashboard

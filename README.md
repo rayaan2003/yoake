@@ -1,20 +1,20 @@
-# bastion
+# yoake
 
-[![PyPI](https://img.shields.io/pypi/v/bastionguard.svg)](https://pypi.org/project/bastionguard/)
-[![CI](https://github.com/rayaan2003/bastion/actions/workflows/ci.yml/badge.svg)](https://github.com/rayaan2003/bastion/actions/workflows/ci.yml)
-[![Python](https://img.shields.io/pypi/pyversions/bastionguard.svg)](https://pypi.org/project/bastionguard/)
+[![PyPI](https://img.shields.io/pypi/v/yoake.svg)](https://pypi.org/project/yoake/)
+[![CI](https://github.com/rayaan2003/yoake/actions/workflows/ci.yml/badge.svg)](https://github.com/rayaan2003/yoake/actions/workflows/ci.yml)
+[![Python](https://img.shields.io/pypi/pyversions/yoake.svg)](https://pypi.org/project/yoake/)
 [![License](https://img.shields.io/badge/license-Apache%202.0-blue.svg)](LICENSE)
 
-**Your agent can call `delete_customer`. bastion decides whether it does.**
+**Your agent can call `delete_customer`. yoake decides whether it does.**
 
-bastion sits between an AI agent and its tools. Every tool call is checked
+yoake sits between an AI agent and its tools. Every tool call is checked
 against your policy before it runs: allowed, blocked, or held until a human
 approves it in Slack. Every decision lands in an audit log, with PII and
 secrets masked.
 
 ```mermaid
 flowchart LR
-    A[Agent] -->|tool call| B{bastion<br/>policy}
+    A[Agent] -->|tool call| B{yoake<br/>policy}
     B -->|allow| T[Tool runs]
     B -->|approve| H[Human in Slack<br/>or dashboard]
     H -->|✅| T
@@ -46,19 +46,18 @@ flowchart LR
 Both use the same YAML policies, approvals and audit log.
 
 ```bash
-pip install bastionguard
+pip install yoake
 ```
 
 Python 3.10+. The only dependency is PyYAML; framework support is an extra
-(`pip install "bastionguard[langgraph]"`, or `openai-agents`,
-`claude-agent-sdk`, `slack`). The package is `bastionguard`, the import is
-`bastion`.
+(`pip install "yoake[langgraph]"`, or `openai-agents`,
+`claude-agent-sdk`, `slack`).
 
 ## In code: the Python SDK
 
 ```python
-from bastion import Action, PolicyEngine, Rule, guard
-from bastion.policy import arg_exceeds
+from yoake import Action, PolicyEngine, Rule, guard
+from yoake.policy import arg_exceeds
 
 policy = PolicyEngine()
 policy.add_rule(Rule("delete_*", Action.BLOCK, reason="irreversible"))
@@ -86,16 +85,16 @@ Framework adapters are under [Frameworks](#frameworks).
 
 ## No code: the MCP proxy
 
-`bastion mcp-proxy` wraps any stdio MCP server. Point your MCP client at
-bastion instead of the server, and put the real server command after `--`:
+`yoake mcp-proxy` wraps any stdio MCP server. Point your MCP client at
+yoake instead of the server, and put the real server command after `--`:
 
 ```json
 {
   "mcpServers": {
     "filesystem": {
-      "command": "bastion",
+      "command": "yoake",
       "args": [
-        "mcp-proxy", "--policy", "/Users/you/.bastion/policy.yaml",
+        "mcp-proxy", "--policy", "/Users/you/.yoake/policy.yaml",
         "--", "npx", "-y", "@modelcontextprotocol/server-filesystem", "/Users/you/notes"
       ]
     }
@@ -105,19 +104,19 @@ bastion instead of the server, and put the real server command after `--`:
 
 That's `claude_desktop_config.json` for Claude Desktop, and the same shape
 in `~/.cursor/mcp.json` for Cursor. Desktop apps often don't see your
-shell's `PATH`, so use the full path from `which bastion`, or skip the
-install with `"command": "uvx"` and `"args": ["--from", "bastionguard",
-"bastion", "mcp-proxy", ...]`. For Claude Code:
+shell's `PATH`, so use the full path from `which yoake`, or skip the
+install with `"command": "uvx"` and `"args": ["--from", "yoake",
+"yoake", "mcp-proxy", ...]`. For Claude Code:
 
 ```bash
-claude mcp add filesystem -- bastion mcp-proxy --policy ~/.bastion/policy.yaml \
+claude mcp add filesystem -- yoake mcp-proxy --policy ~/.yoake/policy.yaml \
   -- npx -y @modelcontextprotocol/server-filesystem ~/notes
 ```
 
 with a policy like:
 
 ```yaml
-# ~/.bastion/policy.yaml
+# ~/.yoake/policy.yaml
 rules:
   - tool: move_file
     action: block
@@ -136,7 +135,7 @@ Tool call blocked by policy: files stay where they are
 ```
 
 Not sure what a server's tools are called? Start with `shadow: true` in
-the policy. Every call is logged to `~/.bastion/audit.jsonl` with its
+the policy. Every call is logged to `~/.yoake/audit.jsonl` with its
 tool name and what the policy would have done, and nothing is blocked.
 
 | Flag | |
@@ -145,8 +144,8 @@ tool name and what the policy would have done, and nothing is blocked.
 | `--approval slack` | ask in Slack: `--slack-channel`, `--slack-approver USER_ID` (repeatable), `$SLACK_BOT_TOKEN` |
 | `--approval dashboard` | queue approvals on the [dashboard](#dashboard) |
 | `--redact-approval-args` | mask PII/secrets in the args reviewers see |
-| `--dashboard-url URL` | send audit events there, and load the policy from it when `--policy` is omitted (`$BASTION_DASHBOARD_API_KEY`) |
-| `--audit-log FILE` | default `~/.bastion/audit.jsonl` |
+| `--dashboard-url URL` | send audit events there, and load the policy from it when `--policy` is omitted (`$YOAKE_DASHBOARD_API_KEY`) |
+| `--audit-log FILE` | default `~/.yoake/audit.jsonl` |
 
 Without `--approval`, `approve` rules deny: the terminal can't prompt,
 because stdin is the MCP connection. Everything besides `tools/call`
@@ -193,7 +192,7 @@ rules:
 ```
 
 ```python
-from bastion import load_policy_from_yaml
+from yoake import load_policy_from_yaml
 policy = load_policy_from_yaml("policy.yaml")
 ```
 
@@ -232,7 +231,7 @@ back as an error `ToolMessage`, so the agent can react instead of the graph
 crashing. Sync and async tools are both covered.
 
 ```python
-from bastion.integrations.langgraph import guarded_tool_node
+from yoake.integrations.langgraph import guarded_tool_node
 
 tool_node = guarded_tool_node([search_docs, send_email], policy=policy)
 ```
@@ -244,7 +243,7 @@ tool exceptions into a result string by default, so those are audited as
 raise and be audited as `failed`.
 
 ```python
-from bastion.integrations.openai_agents import guarded_tools
+from yoake.integrations.openai_agents import guarded_tools
 
 agent = Agent(name="support", tools=guarded_tools([search_docs, send_email], policy=policy))
 ```
@@ -256,7 +255,7 @@ call is denied with the reason; an allowed one is left to the SDK's normal
 permission checks. If the hook itself fails, the call is blocked.
 
 ```python
-from bastion.integrations.claude_agent_sdk import guarded_hooks
+from yoake.integrations.claude_agent_sdk import guarded_hooks
 
 options = ClaudeAgentOptions(hooks=guarded_hooks(policy=policy))
 ```
@@ -277,7 +276,7 @@ the timeout. Who decided is recorded on the audit event (`approver`):
 `slack:U024BE7LH`, `console:alice`, or `dashboard:ui`.
 
 ```python
-from bastion.approval.slack import SlackApprovalHandler
+from yoake.approval.slack import SlackApprovalHandler
 
 # Posts to the channel and waits for a ✅ or ❌ reaction; a ❌ wins if both
 # appear. Needs a bot token with chat:write and reactions:read; no webhook
@@ -304,7 +303,7 @@ dashboard's database.
 For your own channel, subclass `ApprovalHandler`:
 
 ```python
-from bastion import ApprovalDecision, ApprovalHandler, ApprovalRequest
+from yoake import ApprovalDecision, ApprovalHandler, ApprovalRequest
 
 class TeamsApprovals(ApprovalHandler):
     def request_approval(self, request: ApprovalRequest) -> ApprovalDecision:
@@ -316,7 +315,7 @@ class TeamsApprovals(ApprovalHandler):
 ## Audit log
 
 Every decision is recorded. By default it's appended to
-`bastion_audit.jsonl`:
+`yoake_audit.jsonl`:
 
 ```json
 {
@@ -352,7 +351,7 @@ Events are hash-chained: each `AuditLogger`'s events count up in `seq`
 and carry the previous event's `hash`. To check a log:
 
 ```
-$ bastion verify-audit ~/.bastion/audit.jsonl
+$ yoake verify-audit ~/.yoake/audit.jsonl
 line 3 (chain 9ea290f7-…): seq 2 was edited: its contents don't match its hash
 1 problem in 4 events across 1 chain
 ```
@@ -365,7 +364,7 @@ gaps and broken links on its audit page), so compare against it to catch
 both:
 
 ```
-$ BASTION_DASHBOARD_API_KEY=... bastion verify-audit audit.jsonl --dashboard-url https://...
+$ YOAKE_DASHBOARD_API_KEY=... yoake verify-audit audit.jsonl --dashboard-url https://...
 line 2 (chain 9ea290f7-…): the log ends at seq 1 but the dashboard has events up to seq 3: events were cut from the end
 warning: line 9 (chain 41d0c2aa-…): 2 events never reached the dashboard, starting at seq 6
 ```
@@ -378,7 +377,7 @@ the file names that chain.
 To send events elsewhere, pass any `Callable[[AuditEvent], None]`:
 
 ```python
-from bastion import AuditLogger
+from yoake import AuditLogger
 audit = AuditLogger(session_id="run-42", sink=my_sink)
 guarded = guard(refund, policy=policy, audit=audit)
 ```
@@ -392,7 +391,7 @@ a policy condition (`contains_pii`, above), or directly on any text such as
 a model response:
 
 ```python
-from bastion import enforce_text_policy
+from yoake import enforce_text_policy
 
 safe = enforce_text_policy(llm_output, categories=["email", "ssn_us"], on_detect="redact")
 # "contact [REDACTED:email]"
@@ -408,13 +407,13 @@ audit log viewer, an approval queue and a policy editor. The SDK talks to
 it over HTTP with an API key:
 
 ```python
-from bastion.dashboard import (
+from yoake.dashboard import (
     DashboardApprovalHandler,
     dashboard_audit_sink,
     load_policy_from_dashboard,
 )
 
-url, key = "https://bastion.yourco.internal", "..."
+url, key = "https://yoake.yourco.internal", "..."
 policy = load_policy_from_dashboard(url, key)
 audit = AuditLogger(sink=dashboard_audit_sink(url, key))
 approvals = DashboardApprovalHandler(url, key)

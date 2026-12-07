@@ -3,8 +3,8 @@
 ## Dev setup
 
 ```bash
-git clone https://github.com/rayaan2003/bastion.git
-cd bastion
+git clone https://github.com/rayaan2003/yoake.git
+cd yoake
 python -m venv .venv
 .venv/Scripts/activate   # or source .venv/bin/activate on macOS/Linux
 pip install -e ".[dev,langgraph,slack,openai-agents,claude-agent-sdk]"
@@ -52,9 +52,9 @@ See [dashboard/README.md](dashboard/README.md) for env var setup.
 CI's `dashboard-e2e` job also runs `tests/e2e/` — the Python SDK against a
 built dashboard and a Postgres container, starting from a database in the
 v0.1.0 schema so the startup migrations are tested. Those tests skip locally
-unless `BASTION_E2E_URL` points at a running dashboard.
+unless `YOAKE_E2E_URL` points at a running dashboard.
 
 ## Questions
 
-Open an [issue](https://github.com/rayaan2003/bastion/issues) — happy
+Open an [issue](https://github.com/rayaan2003/yoake/issues) — happy
 to help you get oriented.

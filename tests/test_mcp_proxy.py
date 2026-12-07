@@ -14,10 +14,10 @@ from typing import Any
 
 import pytest
 
-from bastion import Action, AuditLogger, PolicyEngine, Rule
-from bastion.approval import ApprovalDecision, ApprovalHandler, AutoDenyHandler
-from bastion.audit import AuditEvent
-from bastion.mcp_proxy import run_proxy
+from yoake import Action, AuditLogger, PolicyEngine, Rule
+from yoake.approval import ApprovalDecision, ApprovalHandler, AutoDenyHandler
+from yoake.audit import AuditEvent
+from yoake.mcp_proxy import run_proxy
 
 ECHO_SERVER = str(Path(__file__).parent / "mcp_servers" / "echo.py")
 

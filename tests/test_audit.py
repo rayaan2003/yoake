@@ -1,6 +1,6 @@
-from bastion import Action, AuditLogger, PolicyEngine, Rule, contains_pii, guard
-from bastion.audit import AuditEvent
-from bastion.guard import BlockedByPolicy
+from yoake import Action, AuditLogger, PolicyEngine, Rule, contains_pii, guard
+from yoake.audit import AuditEvent
+from yoake.guard import BlockedByPolicy
 
 
 def _logger(**kwargs) -> tuple[AuditLogger, list[AuditEvent]]:

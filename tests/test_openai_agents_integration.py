@@ -12,9 +12,9 @@ agents = pytest.importorskip("agents")
 from agents import function_tool  # noqa: E402
 from agents.tool_context import ToolContext  # noqa: E402
 
-from bastion import Action, AuditLogger, PolicyEngine, Rule  # noqa: E402
-from bastion.approval import ApprovalDecision, ApprovalHandler  # noqa: E402
-from bastion.integrations.openai_agents import guarded_tools  # noqa: E402
+from yoake import Action, AuditLogger, PolicyEngine, Rule  # noqa: E402
+from yoake.approval import ApprovalDecision, ApprovalHandler  # noqa: E402
+from yoake.integrations.openai_agents import guarded_tools  # noqa: E402
 
 
 class AlwaysApprove(ApprovalHandler):
@@ -152,7 +152,7 @@ def test_outcome_recorded_under_the_sdk_tool_call_id():
 
 def test_tool_error_handled_by_the_sdk_is_recorded_as_completed():
     # @function_tool's default failure_error_function turns the exception
-    # into a result string before bastion sees it.
+    # into a result string before yoake sees it.
     @function_tool
     def flaky(x: int) -> str:
         """Fails."""

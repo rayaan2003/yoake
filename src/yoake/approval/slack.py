@@ -7,7 +7,7 @@ because buttons require a webhook server running somewhere to receive the
 click payload — reaction polling needs only a bot token, so it works from
 a plain script with no server to host.
 
-Requires the `slack` extra: pip install bastionguard[slack]
+Requires the `slack` extra: pip install yoake[slack]
 """
 
 from __future__ import annotations
@@ -16,8 +16,8 @@ import time
 from collections.abc import Iterable
 from typing import Any
 
-from bastion.approval import ApprovalDecision, ApprovalHandler, ApprovalRequest
-from bastion.scanning import redact_value
+from yoake.approval import ApprovalDecision, ApprovalHandler, ApprovalRequest
+from yoake.scanning import redact_value
 
 
 class SlackApprovalHandler(ApprovalHandler):
@@ -39,7 +39,7 @@ class SlackApprovalHandler(ApprovalHandler):
         from anyone else, approve or deny, are ignored. None lets anyone in
         the channel decide.
 
-        redact_args: mask PII/secrets (see bastion.scanning) in the args
+        redact_args: mask PII/secrets (see yoake.scanning) in the args
         posted to Slack. Reviewers then decide without seeing those values,
         but they don't end up in Slack's message history.
 
@@ -59,7 +59,7 @@ class SlackApprovalHandler(ApprovalHandler):
             except ImportError as e:
                 raise ImportError(
                     "slack_sdk is required for SlackApprovalHandler. "
-                    "Install with: pip install bastionguard[slack]"
+                    "Install with: pip install yoake[slack]"
                 ) from e
             client = WebClient(token=token)
 

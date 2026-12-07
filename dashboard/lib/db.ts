@@ -9,7 +9,7 @@ import path from "node:path";
 // concurrent writers) would actually matter. See docs/architecture.md.
 
 declare global {
-  var __bastionDb: Promise<Pool> | undefined;
+  var __yoakeDb: Promise<Pool> | undefined;
 }
 
 async function createDb(): Promise<Pool> {
@@ -25,8 +25,8 @@ async function createDb(): Promise<Pool> {
 }
 
 export function getDb(): Promise<Pool> {
-  if (!global.__bastionDb) {
-    global.__bastionDb = createDb();
+  if (!global.__yoakeDb) {
+    global.__yoakeDb = createDb();
   }
-  return global.__bastionDb;
+  return global.__yoakeDb;
 }

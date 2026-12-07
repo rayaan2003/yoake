@@ -1,6 +1,6 @@
 """End to end: the real Python SDK against a running dashboard and Postgres.
 
-Skipped unless BASTION_E2E_URL points at a dashboard. CI's `dashboard-e2e`
+Skipped unless YOAKE_E2E_URL points at a dashboard. CI's `dashboard-e2e`
 job starts one on a database seeded with the v0.1.0 schema plus one row
 written the v0.1.0 way, so these tests also prove the startup migrations.
 """
@@ -19,21 +19,21 @@ from typing import Any
 
 import pytest
 
-from bastion import Action, AuditLogger, PolicyEngine, Rule, guard
-from bastion.approval import ApprovalDecision, ApprovalRequest
-from bastion.audit_chain import verify_audit_log
-from bastion.dashboard import (
+from yoake import Action, AuditLogger, PolicyEngine, Rule, guard
+from yoake.approval import ApprovalDecision, ApprovalRequest
+from yoake.audit_chain import verify_audit_log
+from yoake.dashboard import (
     DashboardApprovalHandler,
     dashboard_audit_sink,
     fetch_chain_hashes,
     load_policy_from_dashboard,
 )
 
-URL = os.environ.get("BASTION_E2E_URL", "")
-API_KEY = os.environ.get("BASTION_E2E_API_KEY", "")
-PASSWORD = os.environ.get("BASTION_E2E_PASSWORD", "")
+URL = os.environ.get("YOAKE_E2E_URL", "")
+API_KEY = os.environ.get("YOAKE_E2E_API_KEY", "")
+PASSWORD = os.environ.get("YOAKE_E2E_PASSWORD", "")
 
-pytestmark = pytest.mark.skipif(not URL, reason="needs a running dashboard (BASTION_E2E_URL)")
+pytestmark = pytest.mark.skipif(not URL, reason="needs a running dashboard (YOAKE_E2E_URL)")
 
 
 def _request(

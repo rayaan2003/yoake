@@ -2,8 +2,8 @@ from typing import Any
 
 import pytest
 
-from bastion.approval import ApprovalDecision, ApprovalRequest
-from bastion.approval.slack import SlackApprovalHandler
+from yoake.approval import ApprovalDecision, ApprovalRequest
+from yoake.approval.slack import SlackApprovalHandler
 
 
 class FakeSlackClient:

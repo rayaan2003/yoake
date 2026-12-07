@@ -6,7 +6,7 @@ from typing import Any
 
 import pytest
 
-from bastion.approval import ApprovalDecision, ApprovalHandler, ApprovalRequest
+from yoake.approval import ApprovalDecision, ApprovalHandler, ApprovalRequest
 
 
 class HeldApproval(ApprovalHandler):

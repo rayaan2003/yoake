@@ -4,7 +4,7 @@ import { getDb } from "./db";
 // event's prev_hash is the stored hash of the event before it. It doesn't
 // recompute hashes from event contents - JSONB and JS numbers don't keep
 // the SDK's exact JSON (1.0 comes back as 1) - so a changed event shows up
-// when `bastion verify-audit` compares the SDK's log with this copy.
+// when `yoake verify-audit` compares the SDK's log with this copy.
 
 export interface ChainProblem {
   chain_id: string;
@@ -57,7 +57,7 @@ export async function checkChains(): Promise<ChainIntegrity> {
   };
 }
 
-// Same wording as the SDK's `bastion verify-audit`. seq is never below
+// Same wording as the SDK's `yoake verify-audit`. seq is never below
 // expected: the unique (chain_id, seq) index rules out repeats.
 function describe(seq: number, expected: number): string {
   if (seq === expected + 1) return `event ${expected} is missing before seq ${seq}`;
