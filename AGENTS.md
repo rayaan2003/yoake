@@ -65,7 +65,8 @@ tests/                    pytest suite, one file per module — framework tests
                             unless YOAKE_E2E_URL is set (CI's dashboard-e2e job)
   mcp_servers/              stdio MCP servers the proxy tests run behind it
 examples/                 runnable, dependency-minimal demos (one per integration)
-docs/                     architecture.md (how and why), roadmap.md (what's next)
+docs/                     guide.md (how to use it; the README stays short),
+                          architecture.md (how and why), roadmap.md (what's next)
 dashboard/                Next.js + Postgres app; see dashboard/README.md
 site/                     the project website: one static index.html, no build step
 .github/workflows/        ci.yml (Python, dashboard build, dashboard e2e), publish.yml (PyPI on release),
