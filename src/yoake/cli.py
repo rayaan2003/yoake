@@ -6,6 +6,7 @@ import argparse
 import asyncio
 import functools
 import os
+import time
 from collections.abc import Sequence
 from pathlib import Path
 
@@ -91,9 +92,41 @@ def main(argv: Sequence[str] | None = None) -> int:
         ),
     )
 
+    digest = commands.add_parser(
+        "digest",
+        help="what the agents behind an audit log did, and what was stopped",
+        description=(
+            "Summarise an audit log: blocked, denied and failed calls first, then "
+            "the totals. It reports what was recorded at each tool call, not what "
+            "the agent says it did."
+        ),
+    )
+    digest.add_argument(
+        "log",
+        type=Path,
+        nargs="?",
+        default=DEFAULT_AUDIT_LOG,
+        help="audit log (default: ~/.yoake/audit.jsonl)",
+    )
+    digest.add_argument(
+        "--since",
+        type=_duration,
+        default="24h",
+        metavar="AGE",
+        help="how far back to look, e.g. 30m, 8h, 2d (default: 24h)",
+    )
+    digest.add_argument(
+        "--html",
+        type=Path,
+        metavar="FILE",
+        help="write a self-contained HTML page here instead of printing",
+    )
+
     args = parser.parse_args(argv)
     if args.command == "verify-audit":
         return _verify_audit(parser, args.log, args.dashboard_url)
+    if args.command == "digest":
+        return _digest(parser, args.log, args.since, args.html)
 
     server = args.server[1:] if args.server[:1] == ["--"] else args.server
     if not server:
@@ -137,6 +170,37 @@ def _verify_audit(parser: argparse.ArgumentParser, log: Path, dashboard_url: str
             "(written before yoake chained events)"
         )
     return 1 if report.breaks else 0
+
+
+_UNIT_SECONDS = {"m": 60, "h": 3600, "d": 86400}
+
+
+def _duration(text: str) -> float:
+    try:
+        return float(text[:-1]) * _UNIT_SECONDS[text[-1:]]
+    except (ValueError, KeyError):
+        raise argparse.ArgumentTypeError(
+            f"{text!r} isn't a duration like 30m, 8h or 2d"
+        ) from None
+
+
+def _digest(parser: argparse.ArgumentParser, log: Path, since: float, html: Path | None) -> int:
+    from yoake.digest import read_events, summarize
+    from yoake.digest_render import render_html, render_text
+
+    now = time.time()
+    try:
+        digest = summarize(read_events(log), now - since, now)
+        integrity = verify_audit_log(log)
+        if html:
+            html.write_text(render_html(digest, integrity), encoding="utf-8")
+    except OSError as e:
+        parser.error(str(e))
+    if html:
+        print(f"wrote {html}")
+    else:
+        print(render_text(digest, integrity), end="")
+    return 0
 
 
 def _finding(finding: ChainFinding) -> str:
