@@ -1,7 +1,7 @@
 [project]
 name = "yoake"
-version = "0.2.0"
-description = "Runtime policy enforcement for AI agent tool calls — block, approve, or log unsafe actions before they execute."
+version = "0.3.0"
+description = "See what your AI agent actually did: policy checks on every tool call, a hash-chained audit log, and a digest of what ran and what was stopped."
 readme = "README.md"
 requires-python = ">=3.10"
 license = "Apache-2.0"
@@ -33,7 +33,7 @@ dependencies = [
 ]
 
 [project.urls]
-Homepage = "https://github.com/rayaan2003/yoake"
+Homepage = "https://rayaan2003.github.io/yoake/"
 Repository = "https://github.com/rayaan2003/yoake"
 Issues = "https://github.com/rayaan2003/yoake/issues"
 Changelog = "https://github.com/rayaan2003/yoake/blob/master/CHANGELOG.md"
