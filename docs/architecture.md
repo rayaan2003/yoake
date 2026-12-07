@@ -41,12 +41,14 @@ dashboard/  Next.js + Postgres: audit log, approval queue, policy editor
 | `guard.py` | `evaluate_and_record()`, `guard()` / `guard_tools()` for plain callables and LangChain tools |
 | `audit.py` | `AuditEvent`, `AuditLogger`, JSONL sink |
 | `audit_chain.py` | hash chaining of audit events; verifying a log |
+| `digest.py` | summarising an audit log over a period: counts, what needs attention, per session |
+| `digest_render.py` | a digest as terminal text or a self-contained HTML page |
 | `approval/` | `ApprovalHandler` interface, console handler, `slack.py` |
 | `scanning.py` | regex PII/secrets detectors, `contains_pii` condition |
 | `dashboard.py` | HTTP client for `dashboard/`: audit sink, approval handler, policy fetch |
 | `integrations/` | agent-framework adapters only |
 | `mcp_proxy.py` | stdio MCP proxy that checks `tools/call` and relays everything else |
-| `cli.py` | the `yoake` command (`mcp-proxy`, `verify-audit`) |
+| `cli.py` | the `yoake` command (`mcp-proxy`, `verify-audit`, `digest`) |
 
 ### Where new things go
 
@@ -134,6 +136,14 @@ done by the SDK, not the dashboard, so the side doing the checking is the
 one the person running it controls.
 Gaps are accepted, not rejected: the audit sink drops events while the
 dashboard is unreachable, and refusing later events would lose more.
+
+**The digest reads the log, not the agent.** `yoake digest` is computed
+only from audit events, which are written at the tool-call boundary. It
+never asks a model to describe the run, so it can't inherit an agent's
+mistakes about what it did, and the same log gives the same digest. The
+cost is that it only covers calls routed through yoake. Summarising
+(`digest.py`, a pure function of events and a time window) is separate
+from rendering (`digest_render.py`) so other outputs can reuse the summary.
 
 **How a block surfaces depends on the framework**, chosen so the model sees
 *why* and can react instead of the run crashing:

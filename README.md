@@ -5,12 +5,14 @@
 [![Python](https://img.shields.io/pypi/pyversions/yoake.svg)](https://pypi.org/project/yoake/)
 [![License](https://img.shields.io/badge/license-Apache%202.0-blue.svg)](LICENSE)
 
-**Your agent can call `delete_customer`. yoake decides whether it does.**
+**Your agent says it's done. yoake shows what it actually did.**
 
 yoake sits between an AI agent and its tools. Every tool call is checked
 against your policy before it runs: allowed, blocked, or held until a human
-approves it in Slack. Every decision lands in an audit log, with PII and
-secrets masked.
+approves it in Slack. Every call is recorded outside the agent, in a
+hash-chained log with PII and secrets masked, and `yoake digest` turns that
+log into a report of what ran and what was stopped while you weren't
+watching.
 
 ```mermaid
 flowchart LR
@@ -33,8 +35,29 @@ flowchart LR
   *would* block before it blocks anything.
 - **An audit trail.** Every decision and outcome, linked per call, with who
   approved it. PII and secrets are masked before they're written.
+- **A digest.** `yoake digest` lists what was blocked, denied or failed
+  first, then the totals, as text or a shareable HTML page.
 - **A dashboard.** Self-hosted audit viewer, approval queue and policy
   editor.
+
+## Asking the agent vs asking yoake
+
+You can ask an agent what it did, and it will tell you. That answer is the
+agent describing itself. yoake's answer comes from a record written at each
+tool call, by something that isn't the agent.
+
+| | Asking the agent | Asking yoake |
+|---|---|---|
+| Where the answer comes from | The agent's own account, from what's left in its context | A log written as each tool call happened |
+| Can it be wrong | Yes: agents leave things out, lose track on long runs, and report work as done when it isn't | It lists the calls that went through yoake, with their real outcome (`completed` or `failed`) |
+| Calls that were stopped | Often left out or played down | Every blocked and denied call, with the rule's reason and who denied it |
+| Several agents or sessions | Ask each one | One report across all of them |
+| After the session ends | Nothing left to ask | The log is still there |
+| Evidence it wasn't changed | None | Events are hash-chained; `yoake verify-audit` reports edits ([limits](#audit-log)) |
+
+yoake only knows about tool calls routed through it: tools you wrapped
+with the SDK and MCP servers behind the proxy. Anything the agent does
+another way isn't in the record.
 
 ## Two ways in
 
@@ -381,6 +404,42 @@ from yoake import AuditLogger
 audit = AuditLogger(session_id="run-42", sink=my_sink)
 guarded = guard(refund, policy=policy, audit=audit)
 ```
+
+## Digest
+
+`yoake digest` reads the audit log and reports the last 24 hours, with
+what needs a person first:
+
+```
+$ yoake digest ~/.yoake/audit.jsonl
+yoake digest: Dec 06 21:00 to Dec 07 21:00
+
+Log integrity: hash chains intact (13 events, 2 chains)
+
+Needs your attention (3)
+  Dec 07 02:14  failed       run_shell  {"cmd": "pytest -q"}
+                exit code 1
+  Dec 07 02:31  blocked      drop_table  {"table": "users", "env": "prod"}
+                never drop tables in prod
+  Dec 07 03:05  denied       send_email  {"to": "[REDACTED:email]"}
+                bulk email needs a human (nobody answered)
+
+Shadow rules would have stepped in (1)
+  Dec 07 03:40  would block  wire_transfer  {"amount": 900}
+                shadow: transfers over 500
+
+11 tool calls in 2 sessions
+  8 allowed, 1 blocked, 1 approved, 1 denied (1 with no answer)
+  1 failed after starting
+```
+
+The most-used tools and a line per session follow. `--since 8h` (or `30m`,
+`2d`) changes the window, and `--html report.html` writes the same report
+as one self-contained page. Args appear as they are
+in the log, so they're masked unless you turned redaction off. The
+integrity line is the file-only check from `yoake verify-audit`; run that
+command for the details of any problem. To get a digest every morning, run
+it from cron.
 
 ## PII/secrets scanning
 

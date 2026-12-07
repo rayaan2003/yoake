@@ -16,6 +16,13 @@ follows [Keep a Changelog](https://keepachangelog.com/).
 
 ### Added
 
+- **`yoake digest [FILE]`** reports what the agents behind an audit log
+  did: blocked, denied and failed calls first (with args and the reason),
+  then calls shadow rules would have stopped, totals, the most-used tools
+  and a line per session. It also says whether the log's hash chains are
+  intact. `--since 8h` sets the window (default `24h`) and `--html FILE`
+  writes a self-contained page. `yoake.digest.summarize()` and
+  `yoake.digest_render` are the same thing from Python.
 - **Redacted approval requests.** `SlackApprovalHandler(redact_args=True)`
   and `DashboardApprovalHandler(redact_args=True)` mask PII/secrets in the
   args reviewers see, so they aren't copied into Slack's message history or
