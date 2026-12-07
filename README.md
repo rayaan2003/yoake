@@ -1,4 +1,10 @@
-# yoake
+<p align="center">
+  <a href="https://rayaan2003.github.io/yoake/">
+    <img src="https://rayaan2003.github.io/yoake/banner.jpg" alt="yoake: Your agent says it's done. Here's what it actually did." width="100%">
+  </a>
+</p>
+
+# yoake 夜明け
 
 [![PyPI](https://img.shields.io/pypi/v/yoake.svg)](https://pypi.org/project/yoake/)
 [![CI](https://github.com/rayaan2003/yoake/actions/workflows/ci.yml/badge.svg)](https://github.com/rayaan2003/yoake/actions/workflows/ci.yml)
@@ -6,14 +12,44 @@
 [![License](https://img.shields.io/badge/license-Apache%202.0-blue.svg)](LICENSE)
 
 **Your agent says it's done. yoake shows what it actually did.**
-[rayaan2003.github.io/yoake](https://rayaan2003.github.io/yoake/)
 
-yoake sits between an AI agent and its tools. Every tool call is checked
-against your policy before it runs: allowed, blocked, or held until a human
-approves it in Slack. Every call is recorded outside the agent, in a
-hash-chained log with PII and secrets masked, and `yoake digest` turns that
-log into a report of what ran and what was stopped while you weren't
-watching.
+yoake (夜明け, "daybreak") records every tool call your AI agent makes,
+from outside the agent. Leave an agent running overnight, then read what
+ran, what failed and what got stopped:
+
+```
+$ yoake digest
+
+Log integrity: hash chains intact (13 events, 2 chains)
+
+Needs your attention (3)
+  Dec 07 02:14  failed       run_shell  {"cmd": "pytest -q"}
+                exit code 1
+  Dec 07 02:31  blocked      drop_table  {"table": "users", "env": "prod"}
+                never drop tables in prod
+  Dec 07 03:05  denied       send_email  {"to": "[REDACTED:email]"}
+                bulk email needs a human (nobody answered)
+
+11 tool calls in 2 sessions
+  8 allowed, 1 blocked, 1 approved, 1 denied (1 with no answer)
+```
+
+```bash
+pip install yoake
+```
+
+[Website](https://rayaan2003.github.io/yoake/) ·
+[How it's built](docs/architecture.md) ·
+[What's next](docs/roadmap.md)
+
+## How it works
+
+1. **It checks the call.** Each tool call meets your policy before it
+   runs: allowed, blocked, or held until a person approves it in Slack.
+2. **It writes it down.** The call and its outcome go into a hash-chained
+   log, with PII and secrets masked, so an edited or missing entry shows up.
+3. **It tells you in the morning.** `yoake digest` puts the blocked, denied
+   and failed calls first, then the totals.
 
 ```mermaid
 flowchart LR
@@ -25,21 +61,6 @@ flowchart LR
     B -->|block| X[Agent gets the reason]
     B -.->|every decision| L[(Audit log)]
 ```
-
-- **Policies as YAML.** Glob on tool names, conditions on arguments
-  (amount over $500, recipient outside your domain, a credit card in the
-  args), first match wins. Reviewable in a PR.
-- **Human approval.** A ✅ or ❌ reaction in Slack, a queue on the
-  dashboard, or your own channel. Limit who can approve. Nobody answers,
-  nothing runs.
-- **Shadow mode.** Run a new policy against real traffic and see what it
-  *would* block before it blocks anything.
-- **An audit trail.** Every decision and outcome, linked per call, with who
-  approved it. PII and secrets are masked before they're written.
-- **A digest.** `yoake digest` lists what was blocked, denied or failed
-  first, then the totals, as text or a shareable HTML page.
-- **A dashboard.** Self-hosted audit viewer, approval queue and policy
-  editor.
 
 ## Asking the agent vs asking yoake
 
@@ -59,6 +80,23 @@ tool call, by something that isn't the agent.
 yoake only knows about tool calls routed through it: tools you wrapped
 with the SDK and MCP servers behind the proxy. Anything the agent does
 another way isn't in the record.
+
+## What's in it
+
+- **Policies as YAML.** Glob on tool names, conditions on arguments
+  (amount over $500, recipient outside your domain, a credit card in the
+  args), first match wins. Reviewable in a PR.
+- **Human approval.** A ✅ or ❌ reaction in Slack, a queue on the
+  dashboard, or your own channel. Limit who can approve. Nobody answers,
+  nothing runs.
+- **Shadow mode.** Run a new policy against real traffic and see what it
+  *would* block before it blocks anything.
+- **An audit trail.** Every decision and outcome, linked per call, with who
+  approved it. PII and secrets are masked before they're written.
+- **A digest.** `yoake digest` lists what was blocked, denied or failed
+  first, then the totals, as text or a shareable HTML page.
+- **A dashboard.** Self-hosted audit viewer, approval queue and policy
+  editor.
 
 ## Two ways in
 
