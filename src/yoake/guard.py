@@ -2,7 +2,7 @@
 before it actually executes.
 
 This is framework-agnostic: any Python callable works. Framework-specific
-helpers (e.g. for LangGraph tool objects) live in bastion.integrations.*
+helpers (e.g. for LangGraph tool objects) live in yoake.integrations.*
 and call back into `guard()`.
 """
 
@@ -16,15 +16,15 @@ from collections.abc import Callable, Iterable
 from concurrent.futures import ThreadPoolExecutor
 from typing import Any
 
-from bastion.approval import (
+from yoake.approval import (
     ApprovalDecision,
     ApprovalHandler,
     ApprovalRequest,
     ConsoleApprovalHandler,
 )
-from bastion.audit import AuditLogger
-from bastion.policy import Action, PolicyEngine
-from bastion.scanning import redact
+from yoake.audit import AuditLogger
+from yoake.policy import Action, PolicyEngine
+from yoake.scanning import redact
 
 
 class BlockedByPolicy(Exception):
@@ -84,7 +84,7 @@ async def evaluate_and_record_async(
 # Not the loop's default executor: that pool is small and shared (the OpenAI
 # Agents SDK runs sync tools on it), and a pending approval can hold a thread
 # for minutes.
-_approval_waits = ThreadPoolExecutor(max_workers=32, thread_name_prefix="bastion-approval")
+_approval_waits = ThreadPoolExecutor(max_workers=32, thread_name_prefix="yoake-approval")
 
 
 def _evaluate(

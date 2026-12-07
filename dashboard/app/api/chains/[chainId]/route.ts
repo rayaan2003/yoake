@@ -2,7 +2,7 @@ import { NextRequest, NextResponse } from "next/server";
 import { listChainLinks } from "@/lib/chains";
 import { requireApiKey } from "@/lib/credentials";
 
-// A chain's stored hashes, for `bastion verify-audit --dashboard-url` to
+// A chain's stored hashes, for `yoake verify-audit --dashboard-url` to
 // compare with the SDK's local log. Paged by seq: one long-running agent
 // can write a long chain.
 export async function GET(

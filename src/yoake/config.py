@@ -29,7 +29,7 @@ from typing import Any
 
 import yaml
 
-from bastion.policy import (
+from yoake.policy import (
     Action,
     PolicyEngine,
     Rule,
@@ -37,7 +37,7 @@ from bastion.policy import (
     arg_exceeds,
     arg_matches_regex,
 )
-from bastion.scanning import contains_pii
+from yoake.scanning import contains_pii
 
 Condition = Callable[[dict[str, Any]], bool]
 _ConditionBuilder = Callable[[dict[str, Any]], Condition]

@@ -3,10 +3,10 @@
 Run: python examples/basic_example.py
 """
 
-from bastion import Action, AuditLogger, PolicyEngine, Rule, guard
-from bastion.approval import ConsoleApprovalHandler
-from bastion.guard import BlockedByPolicy
-from bastion.policy import arg_exceeds
+from yoake import Action, AuditLogger, PolicyEngine, Rule, guard
+from yoake.approval import ConsoleApprovalHandler
+from yoake.guard import BlockedByPolicy
+from yoake.policy import arg_exceeds
 
 
 def send_email(to: str, subject: str, body: str) -> str:
