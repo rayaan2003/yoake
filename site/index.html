@@ -1,0 +1,292 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>yoake: what your agent actually did</title>
+<meta name="description" content="Open-source record of every tool call your AI agent makes, written outside the agent. See what ran, what failed and what was stopped.">
+<meta property="og:title" content="yoake: what your agent actually did">
+<meta property="og:description" content="Your agent says it's done. yoake shows what it actually did.">
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='8' fill='%231a1538'/%3E%3Ccircle cx='16' cy='22' r='9' fill='%23ff9a52'/%3E%3Crect y='22' width='32' height='10' fill='%231a1538'/%3E%3C/svg%3E">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Geist:wght@400;500&family=Geist+Mono:wght@400;500&family=Instrument+Serif:ital@0;1&display=swap" rel="stylesheet">
+<link href="https://fonts.googleapis.com/css2?family=Shippori+Mincho:wght@500&text=%E5%A4%9C%E6%98%8E%E3%81%91&display=swap" rel="stylesheet">
+<style>
+  :root {
+    --paper: #e9e4dc;
+    --card: #f6f2ec;
+    --ink: #1b1730;
+    --soft: #6d6779;
+    --line: #1b173018;
+    --night: #17132f;
+    --ember: #ff9a52;
+    --rose: #e2577c;
+    --grain: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='220' height='220'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='.9' numOctaves='3' stitchTiles='stitch'/%3E%3CfeColorMatrix values='0 0 0 0 .5 0 0 0 0 .5 0 0 0 0 .5 0 0 0 .9 0'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23n)'/%3E%3C/svg%3E");
+    --serif: "Instrument Serif", "Iowan Old Style", Georgia, serif;
+    --sans: "Geist", ui-sans-serif, system-ui, sans-serif;
+    --mono: "Geist Mono", ui-monospace, "SF Mono", Menlo, monospace;
+  }
+  * { box-sizing: border-box; margin: 0; }
+  body {
+    background: var(--paper);
+    color: var(--ink);
+    font: 400 15px/1.55 var(--sans);
+    padding: 12px;
+    -webkit-font-smoothing: antialiased;
+  }
+  a { color: inherit; }
+  .grid {
+    display: grid;
+    gap: 12px;
+    grid-template-columns: repeat(12, 1fr);
+    max-width: 1320px;
+    margin: 0 auto;
+  }
+  .card {
+    position: relative;
+    overflow: hidden;
+    background: var(--card);
+    border-radius: 22px;
+    padding: 26px 28px;
+    isolation: isolate;
+  }
+  /* The grain sits above the fill and below the text. */
+  .card::after {
+    content: "";
+    position: absolute;
+    inset: 0;
+    z-index: -1;
+    background: var(--grain);
+    opacity: .34;
+    mix-blend-mode: multiply;
+    pointer-events: none;
+  }
+  .label {
+    font: 500 11px/1 var(--mono);
+    letter-spacing: .12em;
+    text-transform: uppercase;
+    color: var(--soft);
+    margin-bottom: 18px;
+  }
+
+  .hero {
+    grid-column: span 8;
+    min-height: 470px;
+    display: flex;
+    flex-direction: column;
+    justify-content: space-between;
+    color: #fff8ef;
+    background:
+      radial-gradient(120% 70% at 50% 118%, #ffd9a0 0%, var(--ember) 22%, var(--rose) 44%, transparent 70%),
+      radial-gradient(80% 60% at 88% 8%, #3b2a7a 0%, transparent 60%),
+      linear-gradient(180deg, #120f29 0%, #2a1f5c 46%, #6b3682 78%, #c9527c 100%);
+  }
+  .hero::after { opacity: .75; mix-blend-mode: overlay; }
+  .hero::before {
+    content: "";
+    position: absolute;
+    inset: 0;
+    z-index: -1;
+    background:
+      linear-gradient(#fff1 1px, transparent 1px) 0 0 / 100% 25%,
+      linear-gradient(90deg, #fff1 1px, transparent 1px) 0 0 / 25% 100%;
+    mask-image: linear-gradient(180deg, #000 0%, transparent 85%);
+  }
+  .hero h1 {
+    font: 400 clamp(38px, 5.4vw, 74px)/1.02 var(--serif);
+    letter-spacing: -.015em;
+    max-width: 13em;
+  }
+  .hero h1 em { color: #ffd9a8; }
+  .hero p { max-width: 34em; margin-top: 18px; color: #fff8efd0; font-size: 16px; }
+  .brand { display: flex; align-items: baseline; gap: 14px; }
+  .brand b { font: 400 30px/1 var(--serif); letter-spacing: -.01em; }
+  .brand span { font: 500 15px/1 "Shippori Mincho", serif; opacity: .8; }
+  .brand i { font: 400 12px/1 var(--mono); font-style: normal; opacity: .65; }
+  .actions { display: flex; flex-wrap: wrap; gap: 10px; margin-top: 26px; }
+  .btn {
+    display: inline-flex;
+    align-items: center;
+    gap: 8px;
+    padding: 11px 18px;
+    border-radius: 999px;
+    font: 500 14px/1 var(--sans);
+    text-decoration: none;
+    background: #fff8ef;
+    color: var(--night);
+    transition: transform .15s ease;
+  }
+  .btn:hover { transform: translateY(-1px); }
+  .btn.ghost {
+    background: #fff8ef1f;
+    color: #fff8ef;
+    border: 1px solid #fff8ef40;
+    font-family: var(--mono);
+    font-size: 12.5px;
+    user-select: all;
+  }
+
+  .term {
+    grid-column: span 4;
+    background: var(--night);
+    color: #d9d3ea;
+    font: 400 12px/1.7 var(--mono);
+  }
+  .term::after { opacity: .55; mix-blend-mode: soft-light; }
+  .term .label { color: #8f88a8; }
+  .term pre { font: inherit; white-space: pre-wrap; overflow-wrap: anywhere; }
+  .term .p { color: #8f88a8; }
+  .term .ok { color: #9be3b0; }
+  .term .bad { color: #ff8f8f; }
+  .term .warn { color: #ffc27a; }
+  .term .dim { color: #8f88a8; }
+
+  .what { grid-column: span 5; }
+  .what ol { list-style: none; padding: 0; display: grid; gap: 18px; }
+  .what li { display: grid; grid-template-columns: 34px 1fr; }
+  .what li > span { font: 400 13px/1.9 var(--mono); color: var(--rose); }
+  .what h3 { font: 400 25px/1.15 var(--serif); margin-bottom: 4px; }
+  .what p { color: var(--soft); }
+  code { font: 400 .9em var(--mono); background: var(--line); padding: 1px 5px; border-radius: 5px; }
+
+  .versus { grid-column: span 7; }
+  .versus table { width: 100%; border-collapse: collapse; }
+  .versus th {
+    text-align: left;
+    font: 400 25px/1.15 var(--serif);
+    padding-bottom: 12px;
+  }
+  .versus th:last-child { color: #c2452f; }
+  .versus td { padding: 11px 14px 11px 0; border-top: 1px solid var(--line); vertical-align: top; }
+  .versus td:first-child { font: 400 11.5px/1.9 var(--mono); color: var(--soft); white-space: nowrap; }
+  .versus td:nth-child(2) { color: var(--soft); }
+  .versus .note { margin-top: 14px; color: var(--soft); font-size: 13px; }
+
+  .open { grid-column: span 7; display: flex; flex-direction: column; justify-content: space-between; gap: 20px; }
+  .open h2 { font: 400 clamp(28px, 3vw, 40px)/1.08 var(--serif); max-width: 16em; }
+  .open p { color: var(--soft); max-width: 40em; margin-top: 10px; }
+  .open .btn { background: var(--night); color: #fff8ef; align-self: flex-start; }
+
+  .works { grid-column: span 5; }
+  .works ul { list-style: none; padding: 0; display: flex; flex-wrap: wrap; gap: 8px; }
+  .works li {
+    padding: 8px 13px;
+    border: 1px solid var(--line);
+    border-radius: 999px;
+    font: 400 12.5px/1 var(--mono);
+  }
+  .works p { color: var(--soft); margin-top: 16px; font-size: 13px; }
+
+  footer {
+    grid-column: 1 / -1;
+    display: flex;
+    justify-content: space-between;
+    flex-wrap: wrap;
+    gap: 8px;
+    padding: 8px 10px 14px;
+    font: 400 11.5px/1.6 var(--mono);
+    color: var(--soft);
+  }
+
+  @media (max-width: 980px) {
+    .hero, .term, .what, .versus, .open, .works { grid-column: 1 / -1; }
+    .hero { min-height: 420px; }
+  }
+  @media (max-width: 560px) {
+    .card { padding: 22px 20px; border-radius: 18px; }
+    .versus td:first-child { white-space: normal; }
+  }
+</style>
+</head>
+<body>
+<main class="grid">
+
+  <section class="card hero">
+    <div class="brand"><b>yoake</b><span>夜明け</span><i>daybreak</i></div>
+    <div>
+      <h1>Your agent says it&rsquo;s done. <em>Here&rsquo;s what it actually did.</em></h1>
+      <p>yoake records every tool call your AI agent makes, from outside the agent. Leave it running overnight and read what ran, what failed and what got stopped.</p>
+      <div class="actions">
+        <a class="btn" href="https://github.com/rayaan2003/yoake">GitHub &rarr;</a>
+        <span class="btn ghost">pip install git+https://github.com/rayaan2003/yoake</span>
+      </div>
+    </div>
+  </section>
+
+  <section class="card term" aria-label="Sample output of yoake digest">
+    <div class="label">the morning after</div>
+<pre><span class="p">$</span> yoake digest
+
+<span class="ok">Log integrity: hash chains intact</span>
+
+Needs your attention (3)
+<span class="dim">02:14</span>  <span class="bad">failed </span>  run_shell
+       <span class="dim">exit code 1</span>
+<span class="dim">02:31</span>  <span class="bad">blocked</span>  drop_table
+       <span class="dim">{"table": "users", "env": "prod"}</span>
+       <span class="dim">never drop tables in prod</span>
+<span class="dim">03:05</span>  <span class="bad">denied </span>  send_email
+       <span class="dim">nobody answered</span>
+
+Shadow rules would have stepped in (1)
+<span class="dim">03:40</span>  <span class="warn">would block</span>  wire_transfer
+
+11 tool calls in 2 sessions
+<span class="dim">8 allowed, 1 blocked, 1 approved, 1 denied</span></pre>
+  </section>
+
+  <section class="card what">
+    <div class="label">what it does</div>
+    <ol>
+      <li><span>01</span><div><h3>Checks the call</h3><p>Each tool call meets your policy before it runs: allow it, block it, or hold it until a person says yes in Slack.</p></div></li>
+      <li><span>02</span><div><h3>Writes it down</h3><p>The call and its outcome go into a hash-chained log, so an edited or missing entry shows up.</p></div></li>
+      <li><span>03</span><div><h3>Tells you in the morning</h3><p><code>yoake digest</code> puts the blocked, denied and failed calls first, then the totals.</p></div></li>
+    </ol>
+  </section>
+
+  <section class="card versus">
+    <div class="label">the difference</div>
+    <table>
+      <thead><tr><th></th><th>Ask the agent</th><th>Ask yoake</th></tr></thead>
+      <tbody>
+        <tr><td>source</td><td>Its own memory of the run</td><td>A log written at every call</td></tr>
+        <tr><td>failures</td><td>Can say &ldquo;done&rdquo; when it isn&rsquo;t</td><td>Completed or failed, as recorded</td></tr>
+        <tr><td>stopped calls</td><td>Often left out</td><td>All listed, with the reason</td></tr>
+        <tr><td>many agents</td><td>Ask each one</td><td>One report</td></tr>
+        <tr><td>after the session</td><td>Nothing left to ask</td><td>The log is still there</td></tr>
+        <tr><td>edits</td><td>No way to tell</td><td>The hash chain shows them</td></tr>
+      </tbody>
+    </table>
+    <p class="note">yoake sees the tool calls routed through it. Anything an agent does another way isn&rsquo;t in the record.</p>
+  </section>
+
+  <section class="card open">
+    <div>
+      <div class="label">open source</div>
+      <h2>Apache-2.0. No account, no telemetry, no hosted service.</h2>
+      <p>The log is a file on your disk, and it only goes to Slack or a dashboard if you point it there. Read the code, change it, run it wherever your agents run.</p>
+    </div>
+    <a class="btn" href="https://github.com/rayaan2003/yoake">Read the source &rarr;</a>
+  </section>
+
+  <section class="card works">
+    <div class="label">works with</div>
+    <ul>
+      <li>LangGraph</li>
+      <li>OpenAI Agents SDK</li>
+      <li>Claude Agent SDK</li>
+      <li>any MCP client</li>
+      <li>plain Python functions</li>
+    </ul>
+    <p>MCP servers need no code: put the yoake proxy in front of them.</p>
+  </section>
+
+  <footer>
+    <span>yoake (夜明け): the moment the night ends and you can see what happened.</span>
+    <span><a href="https://github.com/rayaan2003/yoake">github.com/rayaan2003/yoake</a></span>
+  </footer>
+
+</main>
+</body>
+</html>

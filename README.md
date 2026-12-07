@@ -6,6 +6,7 @@
 [![License](https://img.shields.io/badge/license-Apache%202.0-blue.svg)](LICENSE)
 
 **Your agent says it's done. yoake shows what it actually did.**
+[rayaan2003.github.io/yoake](https://rayaan2003.github.io/yoake/)
 
 yoake sits between an AI agent and its tools. Every tool call is checked
 against your policy before it runs: allowed, blocked, or held until a human
