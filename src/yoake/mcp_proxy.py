@@ -1,6 +1,6 @@
-"""Enforce bastion policy on any MCP server's tool calls, with no code changes.
+"""Enforce yoake policy on any MCP server's tool calls, with no code changes.
 
-    bastion mcp-proxy --policy policy.yaml -- npx -y @modelcontextprotocol/server-github
+    yoake mcp-proxy --policy policy.yaml -- npx -y @modelcontextprotocol/server-github
 
 The proxy sits between an MCP client (Claude Desktop, Cursor, Claude Code,
 ...) and one stdio MCP server, which it starts. Messages pass through
@@ -23,10 +23,10 @@ import uuid
 from collections.abc import Sequence
 from typing import IO, Any
 
-from bastion.approval import ApprovalHandler
-from bastion.audit import AuditLogger
-from bastion.guard import describe_error, evaluate_and_record_async, record_outcome
-from bastion.policy import PolicyEngine
+from yoake.approval import ApprovalHandler
+from yoake.audit import AuditLogger
+from yoake.guard import describe_error, evaluate_and_record_async, record_outcome
+from yoake.policy import PolicyEngine
 
 # asyncio's default of 64 KiB per line is too small: a single result can
 # carry a whole file.
@@ -102,7 +102,7 @@ class _Proxy:
                 loop.call_soon_threadsafe(client_lines.put_nowait, line)
             loop.call_soon_threadsafe(client_lines.put_nowait, b"")
 
-        threading.Thread(target=read_client, name="bastion-mcp-client", daemon=True).start()
+        threading.Thread(target=read_client, name="yoake-mcp-client", daemon=True).start()
 
         relay_client = asyncio.ensure_future(self._relay_client(client_lines))
         await self._relay_upstream()
@@ -185,7 +185,7 @@ class _Proxy:
             )
         except Exception as e:
             # e.g. Slack unreachable. Fail closed, and say so in the audit log.
-            reason = f"bastion couldn't decide: {describe_error(e)}"
+            reason = f"yoake couldn't decide: {describe_error(e)}"
             self.audit.record(name, args, "blocked", reason, call_id=call_id)
             allowed = False
         finally:
@@ -276,7 +276,7 @@ class _Proxy:
     def _reply_batch_error(self, batch: list[Any]) -> None:
         error = {
             "code": _INVALID_REQUEST,
-            "message": "bastion: batches containing tools/call aren't allowed",
+            "message": "yoake: batches containing tools/call aren't allowed",
         }
         replies = [
             {"jsonrpc": "2.0", "id": m["id"], "error": error}
@@ -311,4 +311,4 @@ def _key(request_id: Any) -> str:
 def _log(text: str) -> None:
     # stdout is the MCP channel, so anything human-readable goes to stderr,
     # which MCP clients show in their server logs.
-    print(f"[bastion] {text}", file=sys.stderr, flush=True)
+    print(f"[yoake] {text}", file=sys.stderr, flush=True)

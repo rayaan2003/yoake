@@ -20,7 +20,7 @@ What's next, in priority order. Shipped work moves to
 
 ## Not planned
 
-- Prompt-injection detection — well covered elsewhere and not what bastion
+- Prompt-injection detection — well covered elsewhere and not what yoake
   is for.
 - ML-based PII detection — revisit only if the regex false-negative rate is
   a real problem for users.
@@ -37,7 +37,7 @@ What's next, in priority order. Shipped work moves to
 - Slack approver allow-list.
 - MCP proxy (stdio): policy for any MCP client without code changes.
 - Optional redaction of args in Slack/dashboard approval requests.
-- Hash-chained audit events and `bastion verify-audit`.
+- Hash-chained audit events and `yoake verify-audit`.
 - The dashboard stores audit hash chains and shows gaps and broken links.
-- `bastion verify-audit --dashboard-url` cross-checks a local log with the
+- `yoake verify-audit --dashboard-url` cross-checks a local log with the
   dashboard's copy.

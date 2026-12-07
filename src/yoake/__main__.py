@@ -1,5 +1,5 @@
 import sys
 
-from bastion.cli import main
+from yoake.cli import main
 
 sys.exit(main())

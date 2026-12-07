@@ -1,6 +1,6 @@
 ---
 name: Feature request
-about: Suggest something bastion should do
+about: Suggest something yoake should do
 labels: enhancement
 ---
 

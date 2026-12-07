@@ -10,7 +10,7 @@ from dataclasses import dataclass, field
 from enum import Enum
 from typing import Any
 
-_log = logging.getLogger("bastion")
+_log = logging.getLogger("yoake")
 
 
 class Action(str, Enum):
@@ -101,7 +101,7 @@ class PolicyEngine:
 
     shadow: if True, nothing is enforced — every rule and the default action
     behave as shadow rules (see `Rule.shadow`), so every call is allowed and
-    the policy's would-be decisions are audited. For rolling bastion out
+    the policy's would-be decisions are audited. For rolling yoake out
     against real traffic before it can block anything.
     """
 

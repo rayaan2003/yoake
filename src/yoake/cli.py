@@ -1,4 +1,4 @@
-"""The `bastion` command."""
+"""The `yoake` command."""
 
 from __future__ import annotations
 
@@ -9,17 +9,17 @@ import os
 from collections.abc import Sequence
 from pathlib import Path
 
-from bastion.approval import ApprovalHandler, AutoDenyHandler
-from bastion.audit import AuditLogger
-from bastion.audit_chain import ChainFinding, verify_audit_log
-from bastion.config import PolicyConfigError, load_policy_from_yaml
-from bastion.policy import PolicyEngine
+from yoake.approval import ApprovalHandler, AutoDenyHandler
+from yoake.audit import AuditLogger
+from yoake.audit_chain import ChainFinding, verify_audit_log
+from yoake.config import PolicyConfigError, load_policy_from_yaml
+from yoake.policy import PolicyEngine
 
-DEFAULT_AUDIT_LOG = Path.home() / ".bastion" / "audit.jsonl"
+DEFAULT_AUDIT_LOG = Path.home() / ".yoake" / "audit.jsonl"
 
 
 def main(argv: Sequence[str] | None = None) -> int:
-    parser = argparse.ArgumentParser(prog="bastion")
+    parser = argparse.ArgumentParser(prog="yoake")
     commands = parser.add_subparsers(dest="command", required=True)
     proxy = commands.add_parser(
         "mcp-proxy",
@@ -28,20 +28,20 @@ def main(argv: Sequence[str] | None = None) -> int:
             "Start an MCP server and relay between it and the MCP client on "
             "stdin/stdout, checking every tools/call against the policy."
         ),
-        epilog="example: bastion mcp-proxy --policy policy.yaml -- npx -y some-mcp-server",
+        epilog="example: yoake mcp-proxy --policy policy.yaml -- npx -y some-mcp-server",
     )
     proxy.add_argument("--policy", type=Path, help="YAML policy file")
     proxy.add_argument(
         "--audit-log",
         type=Path,
         default=DEFAULT_AUDIT_LOG,
-        help="JSONL audit log (default: ~/.bastion/audit.jsonl)",
+        help="JSONL audit log (default: ~/.yoake/audit.jsonl)",
     )
     proxy.add_argument(
         "--dashboard-url",
         help=(
             "send audit events to this dashboard instead of --audit-log, and load the "
-            "policy from it when --policy is omitted. API key: $BASTION_DASHBOARD_API_KEY"
+            "policy from it when --policy is omitted. API key: $YOAKE_DASHBOARD_API_KEY"
         ),
     )
     proxy.add_argument(
@@ -81,13 +81,13 @@ def main(argv: Sequence[str] | None = None) -> int:
         type=Path,
         nargs="?",
         default=DEFAULT_AUDIT_LOG,
-        help="audit log (default: ~/.bastion/audit.jsonl)",
+        help="audit log (default: ~/.yoake/audit.jsonl)",
     )
     verify.add_argument(
         "--dashboard-url",
         help=(
             "also compare with the dashboard's copy of each chain, which catches "
-            "rewritten events and a cut-off end. API key: $BASTION_DASHBOARD_API_KEY"
+            "rewritten events and a cut-off end. API key: $YOAKE_DASHBOARD_API_KEY"
         ),
     )
 
@@ -106,7 +106,7 @@ def main(argv: Sequence[str] | None = None) -> int:
     except (PolicyConfigError, OSError, ValueError, ImportError) as e:
         parser.error(str(e))
 
-    from bastion.mcp_proxy import run_proxy
+    from yoake.mcp_proxy import run_proxy
 
     return asyncio.run(run_proxy(server, policy=policy, audit=audit, approval_handler=handler))
 
@@ -115,9 +115,9 @@ def _verify_audit(parser: argparse.ArgumentParser, log: Path, dashboard_url: str
     against = None
     try:
         if dashboard_url:
-            from bastion.dashboard import fetch_chain_hashes
+            from yoake.dashboard import fetch_chain_hashes
 
-            api_key = _env("BASTION_DASHBOARD_API_KEY")
+            api_key = _env("YOAKE_DASHBOARD_API_KEY")
             against = functools.partial(fetch_chain_hashes, dashboard_url, api_key)
         report = verify_audit_log(log, against)
     except (OSError, ValueError) as e:
@@ -134,7 +134,7 @@ def _verify_audit(parser: argparse.ArgumentParser, log: Path, dashboard_url: str
     if report.unchained:
         print(
             f"{_count(report.unchained, 'event')} with no hash "
-            "(written before bastion chained events)"
+            "(written before yoake chained events)"
         )
     return 1 if report.breaks else 0
 
@@ -152,17 +152,17 @@ def _policy(args: argparse.Namespace) -> PolicyEngine:
     if args.policy:
         return load_policy_from_yaml(args.policy)
     if args.dashboard_url:
-        from bastion.dashboard import load_policy_from_dashboard
+        from yoake.dashboard import load_policy_from_dashboard
 
-        return load_policy_from_dashboard(args.dashboard_url, _env("BASTION_DASHBOARD_API_KEY"))
+        return load_policy_from_dashboard(args.dashboard_url, _env("YOAKE_DASHBOARD_API_KEY"))
     raise ValueError("give a policy: --policy FILE, or --dashboard-url to use the dashboard's")
 
 
 def _audit(args: argparse.Namespace) -> AuditLogger:
     if args.dashboard_url:
-        from bastion.dashboard import dashboard_audit_sink
+        from yoake.dashboard import dashboard_audit_sink
 
-        sink = dashboard_audit_sink(args.dashboard_url, _env("BASTION_DASHBOARD_API_KEY"))
+        sink = dashboard_audit_sink(args.dashboard_url, _env("YOAKE_DASHBOARD_API_KEY"))
         return AuditLogger(sink=sink)
     args.audit_log.parent.mkdir(parents=True, exist_ok=True)
     return AuditLogger(log_path=str(args.audit_log))
@@ -172,7 +172,7 @@ def _approval_handler(args: argparse.Namespace) -> ApprovalHandler:
     if args.approval == "slack":
         if not args.slack_channel:
             raise ValueError("--approval slack needs --slack-channel")
-        from bastion.approval.slack import SlackApprovalHandler
+        from yoake.approval.slack import SlackApprovalHandler
 
         return SlackApprovalHandler(
             _env("SLACK_BOT_TOKEN"),
@@ -183,11 +183,11 @@ def _approval_handler(args: argparse.Namespace) -> ApprovalHandler:
     if args.approval == "dashboard":
         if not args.dashboard_url:
             raise ValueError("--approval dashboard needs --dashboard-url")
-        from bastion.dashboard import DashboardApprovalHandler
+        from yoake.dashboard import DashboardApprovalHandler
 
         return DashboardApprovalHandler(
             args.dashboard_url,
-            _env("BASTION_DASHBOARD_API_KEY"),
+            _env("YOAKE_DASHBOARD_API_KEY"),
             redact_args=args.redact_approval_args,
         )
     return AutoDenyHandler()

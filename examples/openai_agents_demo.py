@@ -1,6 +1,6 @@
 """OpenAI Agents SDK demo — guarded tools wired into an Agent.
 
-Requires: pip install bastionguard[openai-agents]
+Requires: pip install yoake[openai-agents]
 
 Running the full agent loop needs an OpenAI API key (Runner.run calls the
 model). This script shows the wiring; see tests/test_openai_agents_integration.py
@@ -12,9 +12,9 @@ Run: python examples/openai_agents_demo.py
 
 from agents import Agent, function_tool
 
-from bastion import Action, AuditLogger, PolicyEngine, Rule
-from bastion.integrations.openai_agents import guarded_tools
-from bastion.policy import arg_matches_regex
+from yoake import Action, AuditLogger, PolicyEngine, Rule
+from yoake.integrations.openai_agents import guarded_tools
+from yoake.policy import arg_matches_regex
 
 
 @function_tool
