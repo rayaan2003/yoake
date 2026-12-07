@@ -1,6 +1,6 @@
-# bastion dashboard
+# yoake dashboard
 
-Audit log viewer and human-approval queue for the `bastion` Python SDK
+Audit log viewer and human-approval queue for the `yoake` Python SDK
 (see the repo root). Two pages:
 
 - **`/audit`** — every tool-call decision the SDK recorded (allowed /
@@ -94,8 +94,8 @@ again:
 ## Wiring up the Python SDK
 
 ```python
-from bastion import AuditLogger, guard
-from bastion.dashboard import (
+from yoake import AuditLogger, guard
+from yoake.dashboard import (
     DashboardApprovalHandler,
     dashboard_audit_sink,
     load_policy_from_dashboard,

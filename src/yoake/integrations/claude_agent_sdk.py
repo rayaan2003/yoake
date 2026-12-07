@@ -3,8 +3,8 @@
 Usage:
 
     from claude_agent_sdk import ClaudeAgentOptions
-    from bastion import PolicyEngine, Rule, Action
-    from bastion.integrations.claude_agent_sdk import guarded_hooks
+    from yoake import PolicyEngine, Rule, Action
+    from yoake.integrations.claude_agent_sdk import guarded_hooks
 
     policy = PolicyEngine()
     policy.add_rule(Rule(tool_pattern="Bash", action=Action.BLOCK, reason="no shell access"))
@@ -18,20 +18,20 @@ whether each call then completed or failed.
 
 `guarded_can_use_tool()` hooks the SDK's permission prompt instead, which the
 SDK skips for tools pre-allowed by `allowed_tools` or settings files and for
-everything under `permission_mode="bypassPermissions"` — bastion never sees
+everything under `permission_mode="bypassPermissions"` — yoake never sees
 those calls.
 
-Requires the `claude-agent-sdk` extra: pip install bastionguard[claude-agent-sdk]
+Requires the `claude-agent-sdk` extra: pip install yoake[claude-agent-sdk]
 """
 
 from __future__ import annotations
 
 from typing import TYPE_CHECKING, Any
 
-from bastion.approval import ApprovalHandler, ConsoleApprovalHandler
-from bastion.audit import AuditLogger
-from bastion.guard import evaluate_and_record_async, record_outcome
-from bastion.policy import PolicyEngine
+from yoake.approval import ApprovalHandler, ConsoleApprovalHandler
+from yoake.audit import AuditLogger
+from yoake.guard import evaluate_and_record_async, record_outcome
+from yoake.policy import PolicyEngine
 
 if TYPE_CHECKING:
     from claude_agent_sdk import (
@@ -59,7 +59,7 @@ def guarded_can_use_tool(
     except ImportError as e:
         raise ImportError(
             "claude-agent-sdk is required for this integration. "
-            "Install with: pip install bastionguard[claude-agent-sdk]"
+            "Install with: pip install yoake[claude-agent-sdk]"
         ) from e
 
     audit = audit or AuditLogger()
@@ -73,7 +73,7 @@ def guarded_can_use_tool(
         )
         if allowed:
             return PermissionResultAllow()
-        return PermissionResultDeny(message=f"Blocked by bastion policy: {reason}")
+        return PermissionResultDeny(message=f"Blocked by yoake policy: {reason}")
 
     return can_use_tool
 
@@ -105,7 +105,7 @@ def guarded_hooks(
     except ImportError as e:
         raise ImportError(
             "claude-agent-sdk is required for this integration. "
-            "Install with: pip install bastionguard[claude-agent-sdk]"
+            "Install with: pip install yoake[claude-agent-sdk]"
         ) from e
 
     audit = audit or AuditLogger()
@@ -127,13 +127,13 @@ def guarded_hooks(
         )
         if allowed:
             # No opinion rather than "allow": a PreToolUse allow also skips the
-            # SDK's own permission checks, which bastion shouldn't override.
+            # SDK's own permission checks, which yoake shouldn't override.
             return {}
         return {
             "hookSpecificOutput": {
                 "hookEventName": "PreToolUse",
                 "permissionDecision": "deny",
-                "permissionDecisionReason": f"Blocked by bastion policy: {reason}",
+                "permissionDecisionReason": f"Blocked by yoake policy: {reason}",
             }
         }
 

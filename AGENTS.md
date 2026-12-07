@@ -4,7 +4,7 @@ Instructions for any AI agent (or human) working in this repository.
 
 ## What this repo is
 
-`bastion` — a Python SDK that enforces policy on AI agent tool calls
+`yoake` — a Python SDK that enforces policy on AI agent tool calls
 (allow/block/require-approval) and produces an audit log, plus a Next.js
 dashboard (`dashboard/`) for viewing that log and managing approvals/policy
 through a UI. See [docs/architecture.md](docs/architecture.md) for how
@@ -38,7 +38,7 @@ this file.
 ## Project layout
 
 ```
-src/bastion/              the package (PyPI: `bastionguard`, import: `bastion`)
+src/yoake/                the package (PyPI and import: `yoake`)
   policy.py                 Rule, PolicyEngine, Decision, condition helpers
   config.py                 declarative YAML policy loading
   guard.py                  evaluate_and_record() — the one policy/audit/
@@ -56,11 +56,11 @@ src/bastion/              the package (PyPI: `bastionguard`, import: `bastion`)
     openai_agents.py          guarded_tools()
     claude_agent_sdk.py       guarded_hooks(), guarded_can_use_tool()
   mcp_proxy.py              stdio MCP proxy: checks tools/call, relays the rest
-  cli.py                    the `bastion` command (`mcp-proxy`, `verify-audit`)
+  cli.py                    the `yoake` command (`mcp-proxy`, `verify-audit`)
 tests/                    pytest suite, one file per module — framework tests
                           run against the real installed package, never a mock
   e2e/                      SDK against a running dashboard + Postgres; skipped
-                            unless BASTION_E2E_URL is set (CI's dashboard-e2e job)
+                            unless YOAKE_E2E_URL is set (CI's dashboard-e2e job)
   mcp_servers/              stdio MCP servers the proxy tests run behind it
 examples/                 runnable, dependency-minimal demos (one per integration)
 docs/                     architecture.md (how and why), roadmap.md (what's next)
@@ -73,7 +73,7 @@ New approval channels go in `approval/`, new audit destinations are a
 docs/architecture.md "Where new things go".
 
 When adding a new framework integration:
-1. It goes under `src/bastion/integrations/<framework>.py` and imports
+1. It goes under `src/yoake/integrations/<framework>.py` and imports
    the framework lazily inside the function (see `integrations/langgraph.py`)
    so the core package has zero hard dependency on it — the framework
    stays an optional extra in `pyproject.toml`.

@@ -2,8 +2,8 @@ import json
 import threading
 from pathlib import Path
 
-from bastion.audit import AuditLogger
-from bastion.audit_chain import ChainReport, event_hash, verify_audit_log
+from yoake.audit import AuditLogger
+from yoake.audit_chain import ChainReport, event_hash, verify_audit_log
 
 
 def _write(path: Path, n: int, **kwargs) -> AuditLogger:

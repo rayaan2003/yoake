@@ -2,10 +2,10 @@ import logging
 
 import pytest
 
-from bastion import Action, AuditLogger, PolicyEngine, Rule, guard
-from bastion.approval import ApprovalDecision, ApprovalHandler
-from bastion.config import PolicyConfigError, policy_from_yaml_string
-from bastion.guard import BlockedByPolicy
+from yoake import Action, AuditLogger, PolicyEngine, Rule, guard
+from yoake.approval import ApprovalDecision, ApprovalHandler
+from yoake.config import PolicyConfigError, policy_from_yaml_string
+from yoake.guard import BlockedByPolicy
 
 
 class RecordingApprover(ApprovalHandler):
@@ -121,7 +121,7 @@ def test_shadow_rule_whose_condition_raises_does_not_break_the_call(caplog):
     )
     fn, events = _run(policy)
 
-    with caplog.at_level(logging.WARNING, logger="bastion"):
+    with caplog.at_level(logging.WARNING, logger="yoake"):
         assert fn(user_id="u1") == "deleted u1"
     assert [a for a, _ in events] == ["allowed"]
     assert "shadow rule 'new' condition raised" in caplog.text

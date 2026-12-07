@@ -1,6 +1,6 @@
 import pytest
 
-from bastion.scanning import (
+from yoake.scanning import (
     SensitiveContentBlocked,
     contains_pii,
     enforce_text_policy,

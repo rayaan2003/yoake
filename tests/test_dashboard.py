@@ -10,9 +10,9 @@ from http.server import BaseHTTPRequestHandler, HTTPServer
 
 import pytest
 
-from bastion.approval import ApprovalDecision, ApprovalRequest
-from bastion.audit import AuditEvent, AuditLogger
-from bastion.dashboard import (
+from yoake.approval import ApprovalDecision, ApprovalRequest
+from yoake.audit import AuditEvent, AuditLogger
+from yoake.dashboard import (
     DashboardApprovalHandler,
     dashboard_audit_sink,
     fetch_chain_hashes,
@@ -193,7 +193,7 @@ def test_dashboard_audit_sink_serializes_non_json_args(fake_server):
 
 def test_dashboard_audit_sink_logs_instead_of_raising_on_wrong_api_key(fake_server, caplog):
     sink = dashboard_audit_sink(fake_server.base_url, "wrong-key")
-    with caplog.at_level(logging.WARNING, logger="bastion"):
+    with caplog.at_level(logging.WARNING, logger="yoake"):
         sink(_event())
         assert sink.flush(timeout=5)
 
@@ -212,8 +212,8 @@ def test_dashboard_audit_sink_does_not_block_or_raise_when_dashboard_is_down():
 
 def test_dashboard_audit_sink_flushes_pending_events_at_exit(fake_server):
     script = (
-        "from bastion.audit import AuditLogger\n"
-        "from bastion.dashboard import dashboard_audit_sink\n"
+        "from yoake.audit import AuditLogger\n"
+        "from yoake.dashboard import dashboard_audit_sink\n"
         f"audit = AuditLogger(sink=dashboard_audit_sink({fake_server.base_url!r}, {_API_KEY!r}))\n"
         "audit.record('send_email', {}, 'allowed', 'ok')\n"
     )
@@ -273,7 +273,7 @@ def test_dashboard_approval_handler_denies_on_timeout():
 
 
 def test_load_policy_from_dashboard():
-    from bastion import Action
+    from yoake import Action
 
     server = _FakeDashboardServer(policy_yaml="""
 rules:
