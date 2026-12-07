@@ -1,0 +1,204 @@
+from pathlib import Path
+from typing import Any
+
+from yoake.audit import AuditLogger
+from yoake.audit_chain import ChainFinding, ChainReport, verify_audit_log
+from yoake.digest import read_events, summarize
+from yoake.digest_render import render_html, render_text
+
+INTACT = ChainReport(events=4, chains=1, unchained=0, breaks=[])
+
+
+def event(action: str, at: float, **fields: Any) -> dict[str, Any]:
+    return {
+        "timestamp": at,
+        "action": action,
+        "session_id": "s1",
+        "tool_name": "refund",
+        "args": {},
+        "reason": "",
+        "call_id": f"call-{at}",
+        "approver": "",
+        **fields,
+    }
+
+
+def test_counts_each_decision_and_outcome():
+    digest = summarize(
+        [
+            event("allowed", 1),
+            event("completed", 2),
+            event("blocked", 3),
+            event("approved", 4, approver="slack:U1"),
+            event("denied", 5, approver="slack:U1"),
+            event("denied", 6),
+            event("failed", 7),
+        ],
+        since=0,
+        until=10,
+    )
+    assert (digest.allowed, digest.blocked, digest.approved, digest.denied) == (1, 1, 1, 2)
+    assert digest.calls == 5
+    assert digest.unanswered == 1
+    assert digest.failed == 1
+
+
+def test_only_events_inside_the_window_count():
+    digest = summarize(
+        [event("blocked", 5), event("blocked", 10), event("blocked", 20)], since=10, until=20
+    )
+    assert digest.blocked == 1
+    assert [i.timestamp for i in digest.attention] == [10]
+
+
+def test_attention_lists_blocked_denied_and_failed_oldest_first():
+    digest = summarize(
+        [
+            event("failed", 3, tool_name="deploy", reason="boom"),
+            event("allowed", 2),
+            event("blocked", 1, tool_name="delete_customer", reason="irreversible"),
+        ],
+        since=0,
+        until=10,
+    )
+    assert [(i.action, i.tool_name) for i in digest.attention] == [
+        ("blocked", "delete_customer"),
+        ("failed", "deploy"),
+    ]
+
+
+def test_a_failed_call_shows_the_args_from_its_decision():
+    digest = summarize(
+        [
+            event("allowed", 1, call_id="c", args={"env": "prod"}),
+            event("failed", 2, call_id="c", reason="boom"),
+        ],
+        since=2,
+        until=10,
+    )
+    assert digest.attention[0].args == {"env": "prod"}
+
+
+def test_shadow_events_are_listed_apart_from_real_stops():
+    digest = summarize(
+        [event("would_block", 1, call_id="c"), event("allowed", 1, call_id="c")],
+        since=0,
+        until=10,
+    )
+    assert [i.action for i in digest.shadow] == ["would_block"]
+    assert digest.attention == []
+    assert digest.calls == 1
+
+
+def test_tools_are_ranked_by_calls_not_events():
+    digest = summarize(
+        [
+            event("allowed", 1, tool_name="read"),
+            event("completed", 2, tool_name="read"),
+            event("allowed", 3, tool_name="write"),
+            event("allowed", 4, tool_name="write"),
+        ],
+        since=0,
+        until=10,
+    )
+    assert digest.tools == [("write", 2), ("read", 1)]
+
+
+def test_sessions_are_summarised_separately():
+    digest = summarize(
+        [
+            event("allowed", 1, session_id="a"),
+            event("blocked", 2, session_id="b"),
+            event("failed", 3, session_id="b"),
+        ],
+        since=0,
+        until=10,
+    )
+    sessions = {s.session_id: s for s in digest.sessions}
+    assert (sessions["a"].calls, sessions["a"].stopped) == (1, 0)
+    assert (sessions["b"].calls, sessions["b"].stopped, sessions["b"].failed) == (1, 1, 1)
+    assert (sessions["b"].first, sessions["b"].last) == (2, 3)
+
+
+def test_read_events_skips_lines_that_are_not_events(tmp_path: Path):
+    log = tmp_path / "audit.jsonl"
+    AuditLogger(log_path=str(log)).record("refund", {}, "allowed", "")
+    with log.open("a") as f:
+        f.write("not json\n\n[1, 2]\n{\"action\": \"allowed\"}\n")
+    assert [e["tool_name"] for e in read_events(log)] == ["refund"]
+
+
+def test_text_puts_integrity_and_attention_before_the_totals():
+    digest = summarize(
+        [
+            event("allowed", 1),
+            event("blocked", 2, tool_name="delete_customer", reason="irreversible",
+                  args={"id": 4}),
+            event("denied", 3, tool_name="wire", reason="over limit"),
+        ],
+        since=0,
+        until=10,
+    )
+    text = render_text(digest, INTACT)
+    assert "hash chains intact (4 events, 1 chain)" in text
+    assert 'delete_customer  {"id": 4}' in text
+    assert "irreversible" in text
+    assert "over limit (nobody answered)" in text
+    assert "3 tool calls in 1 session" in text
+    assert "1 allowed, 1 blocked, 0 approved, 1 denied (1 with no answer)" in text
+    assert (
+        text.index("Log integrity")
+        < text.index("Needs your attention (2)")
+        < text.index("3 tool calls")
+    )
+
+
+def test_text_says_so_when_nothing_needed_attention_or_happened():
+    quiet = render_text(summarize([event("allowed", 1)], since=0, until=10), INTACT)
+    assert "nothing was blocked, denied or failed" in quiet
+    empty = render_text(summarize([], since=0, until=10), INTACT)
+    assert "No tool calls in this period." in empty
+
+
+def test_a_broken_chain_is_reported_not_called_intact():
+    broken = ChainReport(
+        events=4, chains=1, unchained=0, breaks=[ChainFinding(2, "c", "seq 1 was edited")]
+    )
+    digest = summarize([event("allowed", 1)], since=0, until=10)
+    assert "1 problem found. Run `yoake verify-audit`." in render_text(digest, broken)
+    assert "intact" not in render_text(digest, broken)
+    assert "integrity bad" in render_html(digest, broken)
+
+
+def test_long_args_are_cut_short():
+    digest = summarize([event("blocked", 1, args={"body": "x" * 500})], since=0, until=10)
+    line = next(ln for ln in render_text(digest, INTACT).splitlines() if "refund" in ln)
+    assert line.endswith("…")
+    assert len(line) < 160
+
+
+def test_html_escapes_what_the_agent_sent():
+    digest = summarize(
+        [event("blocked", 1, tool_name="<script>", reason="<b>no</b>", args={"q": "<img>"})],
+        since=0,
+        until=10,
+    )
+    page = render_html(digest, INTACT)
+    assert "<script>" not in page
+    assert "&lt;script&gt;" in page
+    assert "&lt;b&gt;no&lt;/b&gt;" in page
+    assert "<img>" not in page
+
+
+def test_digest_of_a_real_log_end_to_end(tmp_path: Path):
+    log = tmp_path / "audit.jsonl"
+    audit = AuditLogger(log_path=str(log), session_id="night-run")
+    audit.record("read_file", {"path": "a.txt"}, "allowed", "")
+    audit.record("drop_table", {"table": "users"}, "blocked", "never in prod")
+
+    events = read_events(log)
+    digest = summarize(events, since=events[0]["timestamp"], until=events[-1]["timestamp"] + 1)
+    text = render_text(digest, verify_audit_log(log))
+    assert "hash chains intact (2 events, 1 chain)" in text
+    assert "drop_table" in text
+    assert "never in prod" in text

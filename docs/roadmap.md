@@ -4,7 +4,19 @@ What's next, in priority order. Shipped work moves to
 [CHANGELOG.md](../CHANGELOG.md); the reasoning behind existing design is in
 [architecture.md](architecture.md).
 
+yoake is aimed at agents that run unattended: a record of what they did
+that doesn't depend on the agent's own account, and limits that stop a run
+going wrong while nobody is watching.
+
 ## Next
+
+1. **Digest to Slack** — post `yoake digest` to a channel.
+2. **Limits** — spend cap, rate cap and a kill switch, with cost recorded
+   in the audit log so the digest can show it.
+3. **OpenClaw plugin** — a TypeScript plugin on its `before_tool_call`
+   hook, so always-on agents get yoake with one install.
+
+## Later
 
 1. **Multi-user dashboard** — projects, per-project API keys, roles, and
    named reviewers on approvals; SSO after that.
@@ -41,3 +53,5 @@ What's next, in priority order. Shipped work moves to
 - The dashboard stores audit hash chains and shows gaps and broken links.
 - `yoake verify-audit --dashboard-url` cross-checks a local log with the
   dashboard's copy.
+- `yoake digest`: what was blocked, denied or failed, then the totals, as
+  text or an HTML page.
