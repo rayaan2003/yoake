@@ -64,6 +64,9 @@ class AuditLogger:
 
     Events are hash-chained (yoake.audit_chain), so `yoake verify-audit`
     can tell if any were edited, removed or reordered.
+
+    `watch(fn)` calls fn with every event after it's recorded; the breaker
+    uses it to see failed calls, which only the audit log hears about.
     """
 
     def __init__(
@@ -83,6 +86,12 @@ class AuditLogger:
         self._seq = 0
         self._last_hash = ""
         self._lock = threading.Lock()
+        self._watchers: list[Callable[[AuditEvent], None]] = []
+
+    def watch(self, fn: Callable[[AuditEvent], None]) -> None:
+        with self._lock:
+            if fn not in self._watchers:
+                self._watchers.append(fn)
 
     def record(
         self,
@@ -117,4 +126,7 @@ class AuditLogger:
             self._seq += 1
             self._last_hash = event.hash
             self.sink(event)
+            watchers = list(self._watchers)
+        for fn in watchers:
+            fn(event)
         return event

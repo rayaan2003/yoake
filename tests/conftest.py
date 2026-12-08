@@ -58,3 +58,12 @@ class HeldApproval(ApprovalHandler):
 def held_approval() -> HeldApproval:
     return HeldApproval()
 
+
+@pytest.fixture(autouse=True)
+def stop_file(tmp_path, monkeypatch):
+    """Keeps tests off the real ~/.yoake/STOP: one left there by a person
+    would block every test's tool calls, and a test must never write it."""
+    path = tmp_path / "yoake-stop" / "STOP"
+    monkeypatch.setenv("YOAKE_STOP_FILE", str(path))
+    return path
+

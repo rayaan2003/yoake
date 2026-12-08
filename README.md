@@ -88,6 +88,9 @@ Then see what happened:
 yoake digest --since 8h
 ```
 
+And if something looks wrong, `yoake stop` blocks every tool call until
+`yoake resume`.
+
 Works with LangGraph, the OpenAI Agents SDK, the Claude Agent SDK, plain
 Python functions and any MCP client.
 

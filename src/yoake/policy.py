@@ -11,6 +11,7 @@ from enum import Enum
 from typing import TYPE_CHECKING, Any
 
 if TYPE_CHECKING:
+    from yoake.breaker import Breaker
     from yoake.limits import Limit
 
 _log = logging.getLogger("yoake")
@@ -106,16 +107,21 @@ class PolicyEngine:
     yoake.limits). `evaluate()` doesn't apply them; `evaluate_and_record()`
     does, since they count calls that actually run.
 
+    breaker: stops every tool call after too many blocked, denied or failed
+    ones (see yoake.breaker). Applied by `evaluate_and_record()`.
+
     shadow: if True, nothing is enforced — every rule, limit and the default
     action behave as shadow rules (see `Rule.shadow`), so every call is
-    allowed and the policy's would-be decisions are audited. For rolling
-    yoake out against real traffic before it can block anything.
+    allowed and the policy's would-be decisions are audited, and the
+    breaker is off. For rolling yoake out against real traffic before it
+    can block anything. A `yoake stop` still blocks.
     """
 
     rules: list[Rule] = field(default_factory=list)
     default_action: Action = Action.ALLOW
     shadow: bool = False
     limits: list[Limit] = field(default_factory=list)
+    breaker: Breaker | None = None
 
     def add_rule(self, rule: Rule) -> PolicyEngine:
         self.rules.append(rule)

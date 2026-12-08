@@ -242,6 +242,40 @@ Usage is counted in memory, per process: one agent process, or one
 They cap what yoake sees at the tool call; they can't see model token
 spend.
 
+## Stopping everything
+
+```
+$ yoake stop "refunds look wrong"
+stopped: refunds look wrong (yoake stop, Dec 08 14:02). Every tool call yoake guards is blocked until `yoake resume`.
+$ yoake resume
+resumed; was stopped: refunds look wrong (yoake stop, Dec 08 14:02)
+```
+
+`yoake stop` writes a stop file, `~/.yoake/STOP` (or `$YOAKE_STOP_FILE`).
+While it exists, every agent and MCP proxy using yoake on the machine
+blocks every tool call, before any rule or limit and even in shadow mode,
+and the agent gets the reason. It's checked on each call, so running
+agents stop at once with no restart, and it survives restarts until
+`yoake resume`. The agents themselves keep running; they just can't act.
+A stop file created any other way (`touch ~/.yoake/STOP`) stops too.
+
+### Breaker
+
+A breaker stops everything by itself when calls start going wrong:
+
+```yaml
+breaker:
+  trip_after: 5      # blocked, denied or failed calls...
+  within: 10m        # ...in this window
+```
+
+It counts blocked calls (by rules or limits), denied approvals and calls
+that failed after running, across every agent in the process that uses
+the policy. When it trips it writes the same stop file with a reason like
+`breaker: 5 blocked, denied or failed calls in 10m`, so every agent on the
+machine stops and stays stopped, through restarts, until `yoake resume`.
+It's off unless the policy sets it, and off in shadow mode.
+
 ## Frameworks
 
 **LangGraph** — a drop-in replacement for `ToolNode`. A blocked call comes
@@ -497,6 +531,9 @@ dashboard doesn't hold up tool calls. Setup and deployment:
 
 ## Known limitations
 
+- `yoake stop` and the breaker stop every agent on the machine; there's
+  no stopping just one yet. They block tool calls; the agent can still
+  call its model.
 - Limits are counted per process and reset when it restarts, so an agent
   that keeps crashing and restarting gets a fresh budget each time.
 

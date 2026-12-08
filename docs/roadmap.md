@@ -10,23 +10,24 @@ going wrong while nobody is watching.
 
 ## Next
 
-1. **Kill switch** — `yoake stop` / `yoake resume` to block every tool call
-   while stopped, and a breaker that stops on its own after a run of
-   blocked or failed calls.
-2. **OpenClaw plugin** — a TypeScript plugin on its `before_tool_call`
+1. **OpenClaw plugin** — a TypeScript plugin on its `before_tool_call`
    hook, so always-on agents get yoake with one install.
 
 ## Later
 
-1. **Multi-user dashboard** — projects, per-project API keys, roles, and
+1. **Remote stop** — stop and resume from Slack or the dashboard, and post
+   to Slack when the breaker trips. Stopping one agent rather than all, and
+   ending a Claude Agent SDK session outright rather than only blocking its
+   tools.
+2. **Multi-user dashboard** — projects, per-project API keys, roles, and
    named reviewers on approvals; SSO after that.
-2. **Policy hot-reload** from the dashboard without restarting the agent
+3. **Policy hot-reload** from the dashboard without restarting the agent
    (or the MCP proxy).
-3. **MCP proxy over HTTP** — Streamable HTTP transport for remote MCP
+4. **MCP proxy over HTTP** — Streamable HTTP transport for remote MCP
    servers, alongside stdio; and one approval per multi-round
    (`input_required`) tool call instead of one per round.
-4. **TypeScript SDK.**
-5. **Whole-chain deletion check** — `verify-audit --dashboard-url` can't
+5. **TypeScript SDK.**
+6. **Whole-chain deletion check** — `verify-audit --dashboard-url` can't
    notice a chain deleted entirely from the local log, since nothing left
    names it; list the dashboard's chains for a time range to close that.
 
@@ -58,3 +59,5 @@ going wrong while nobody is watching.
 - `yoake digest --slack-channel` posts the digest to Slack.
 - Limits: call counts or an argument's total per tool, over a sliding
   window.
+- `yoake stop` / `yoake resume`, and a breaker that stops everything after
+  too many blocked, denied or failed calls.
