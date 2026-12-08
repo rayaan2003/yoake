@@ -7,6 +7,7 @@ from yoake.approval import (
 from yoake.audit import AuditLogger
 from yoake.config import PolicyConfigError, load_policy_from_yaml
 from yoake.guard import guard, guard_tools
+from yoake.limits import Limit
 from yoake.policy import Action, PolicyEngine, Rule
 from yoake.scanning import (
     SensitiveContentBlocked,
@@ -23,6 +24,7 @@ __all__ = [
     "ApprovalRequest",
     "AuditLogger",
     "ConsoleApprovalHandler",
+    "Limit",
     "PolicyConfigError",
     "PolicyEngine",
     "Rule",

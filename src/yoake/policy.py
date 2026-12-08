@@ -8,7 +8,10 @@ import re
 from collections.abc import Callable
 from dataclasses import dataclass, field
 from enum import Enum
-from typing import Any
+from typing import TYPE_CHECKING, Any
+
+if TYPE_CHECKING:
+    from yoake.limits import Limit
 
 _log = logging.getLogger("yoake")
 
@@ -99,15 +102,20 @@ def any_arg_contains(substrings: list[str]) -> Callable[[dict[str, Any]], bool]:
 class PolicyEngine:
     """Evaluates rules in order; first match wins. No match => `default_action`.
 
-    shadow: if True, nothing is enforced — every rule and the default action
-    behave as shadow rules (see `Rule.shadow`), so every call is allowed and
-    the policy's would-be decisions are audited. For rolling yoake out
-    against real traffic before it can block anything.
+    limits: checked after the rules, for calls the rules don't block (see
+    yoake.limits). `evaluate()` doesn't apply them; `evaluate_and_record()`
+    does, since they count calls that actually run.
+
+    shadow: if True, nothing is enforced — every rule, limit and the default
+    action behave as shadow rules (see `Rule.shadow`), so every call is
+    allowed and the policy's would-be decisions are audited. For rolling
+    yoake out against real traffic before it can block anything.
     """
 
     rules: list[Rule] = field(default_factory=list)
     default_action: Action = Action.ALLOW
     shadow: bool = False
+    limits: list[Limit] = field(default_factory=list)
 
     def add_rule(self, rule: Rule) -> PolicyEngine:
         self.rules.append(rule)

@@ -40,6 +40,7 @@ this file.
 ```
 src/yoake/                the package (PyPI and import: `yoake`)
   policy.py                 Rule, PolicyEngine, Decision, condition helpers
+  limits.py                 Limit: call counts or summed args over a window
   config.py                 declarative YAML policy loading
   guard.py                  evaluate_and_record() — the one policy/audit/
                             approval core every integration reuses — plus

@@ -10,8 +10,9 @@ going wrong while nobody is watching.
 
 ## Next
 
-1. **Limits** — spend cap, rate cap and a kill switch, with cost recorded
-   in the audit log so the digest can show it.
+1. **Kill switch** — `yoake stop` / `yoake resume` to block every tool call
+   while stopped, and a breaker that stops on its own after a run of
+   blocked or failed calls.
 2. **OpenClaw plugin** — a TypeScript plugin on its `before_tool_call`
    hook, so always-on agents get yoake with one install.
 
@@ -55,3 +56,5 @@ going wrong while nobody is watching.
 - `yoake digest`: what was blocked, denied or failed, then the totals, as
   text or an HTML page.
 - `yoake digest --slack-channel` posts the digest to Slack.
+- Limits: call counts or an argument's total per tool, over a sliding
+  window.

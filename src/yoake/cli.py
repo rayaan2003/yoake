@@ -179,16 +179,13 @@ def _verify_audit(parser: argparse.ArgumentParser, log: Path, dashboard_url: str
     return 1 if report.breaks else 0
 
 
-_UNIT_SECONDS = {"m": 60, "h": 3600, "d": 86400}
-
-
 def _duration(text: str) -> float:
+    from yoake.limits import parse_duration
+
     try:
-        return float(text[:-1]) * _UNIT_SECONDS[text[-1:]]
-    except (ValueError, KeyError):
-        raise argparse.ArgumentTypeError(
-            f"{text!r} isn't a duration like 30m, 8h or 2d"
-        ) from None
+        return parse_duration(text)
+    except ValueError as e:
+        raise argparse.ArgumentTypeError(str(e)) from None
 
 
 def _digest(

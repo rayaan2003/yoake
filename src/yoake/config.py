@@ -19,6 +19,18 @@ Schema:
           type: arg_exceeds          # arg_exceeds / arg_matches_regex / any_arg_contains
           arg: amount
           threshold: 500
+    limits:                          # optional; checked for calls the rules don't block
+      - name: email-rate             # optional, shown in the reason
+        tool: "send_email"           # glob pattern matched against the tool name
+        max_calls: 20                # at most 20 calls...
+        per: 1h                      # ...in any hour (30m, 8h, 2d)
+      - tool: "refund"
+        sum_arg: amount              # add up args["amount"] instead of counting calls
+        max: 500
+        per: 24h
+        action: approve              # block (default) or approve once over
+        reason: "refunds over 500 a day need a human"   # optional
+        shadow: false                # optional, as for rules
 """
 
 from __future__ import annotations
@@ -29,6 +41,7 @@ from typing import Any
 
 import yaml
 
+from yoake.limits import Limit, parse_duration
 from yoake.policy import (
     Action,
     PolicyEngine,
@@ -70,6 +83,7 @@ def policy_from_dict(data: dict[str, Any]) -> PolicyEngine:
     )
     for raw_rule in data.get("rules", []):
         engine.add_rule(_rule_from_dict(raw_rule))
+    engine.limits = [_limit_from_dict(raw) for raw in data.get("limits", [])]
     return engine
 
 
@@ -90,6 +104,35 @@ def _rule_from_dict(raw: dict[str, Any]) -> Rule:
         name=raw.get("name", ""),
         shadow=_parse_shadow(raw.get("shadow", False)),
     )
+
+
+def _limit_from_dict(raw: dict[str, Any]) -> Limit:
+    if ("max_calls" in raw) == ("sum_arg" in raw):
+        raise PolicyConfigError("a limit needs either max_calls, or sum_arg and max")
+    sum_arg = raw.get("sum_arg")
+    try:
+        tool_pattern = raw["tool"]
+        per = parse_duration(str(raw["per"]))
+        max_value = raw["max_calls"] if sum_arg is None else raw["max"]
+    except KeyError as e:
+        raise PolicyConfigError(f"limit missing required field: {e}") from e
+    except ValueError as e:
+        raise PolicyConfigError(f"limit per: {e}") from e
+    if isinstance(max_value, bool) or not isinstance(max_value, (int, float)):
+        raise PolicyConfigError(f"limit max must be a number, got {max_value!r}")
+    try:
+        return Limit(
+            tool_pattern=tool_pattern,
+            max=max_value,
+            per=per,
+            sum_arg=sum_arg,
+            action=_parse_action(raw.get("action", "block")),
+            reason=raw.get("reason", ""),
+            name=raw.get("name", ""),
+            shadow=_parse_shadow(raw.get("shadow", False)),
+        )
+    except ValueError as e:
+        raise PolicyConfigError(str(e)) from e
 
 
 def _condition_from_dict(raw: dict[str, Any]) -> Condition:
