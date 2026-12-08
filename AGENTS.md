@@ -47,7 +47,8 @@ src/yoake/                the package (PyPI and import: `yoake`)
   audit.py                  AuditEvent, AuditLogger, JSONL sink
   audit_chain.py            hash chaining of audit events and verifying a log
   digest.py                 summarising an audit log over a period
-  digest_render.py          a digest as terminal text or an HTML page
+  digest_render.py          a digest as terminal text, an HTML page or a
+                            Slack message
   scanning.py               regex-based PII/secrets detection
   dashboard.py              HTTP client for dashboard/ (audit sink, approvals, policy)
   approval/                 approval channels

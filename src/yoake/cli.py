@@ -9,6 +9,7 @@ import os
 import time
 from collections.abc import Sequence
 from pathlib import Path
+from typing import Any
 
 from yoake.approval import ApprovalHandler, AutoDenyHandler
 from yoake.audit import AuditLogger
@@ -115,18 +116,24 @@ def main(argv: Sequence[str] | None = None) -> int:
         metavar="AGE",
         help="how far back to look, e.g. 30m, 8h, 2d (default: 24h)",
     )
-    digest.add_argument(
+    output = digest.add_mutually_exclusive_group()
+    output.add_argument(
         "--html",
         type=Path,
         metavar="FILE",
         help="write a self-contained HTML page here instead of printing",
+    )
+    output.add_argument(
+        "--slack-channel",
+        metavar="CHANNEL",
+        help="post to this Slack channel instead of printing ($SLACK_BOT_TOKEN)",
     )
 
     args = parser.parse_args(argv)
     if args.command == "verify-audit":
         return _verify_audit(parser, args.log, args.dashboard_url)
     if args.command == "digest":
-        return _digest(parser, args.log, args.since, args.html)
+        return _digest(parser, args.log, args.since, args.html, args.slack_channel)
 
     server = args.server[1:] if args.server[:1] == ["--"] else args.server
     if not server:
@@ -184,9 +191,15 @@ def _duration(text: str) -> float:
         ) from None
 
 
-def _digest(parser: argparse.ArgumentParser, log: Path, since: float, html: Path | None) -> int:
+def _digest(
+    parser: argparse.ArgumentParser,
+    log: Path,
+    since: float,
+    html: Path | None,
+    slack_channel: str | None,
+) -> int:
     from yoake.digest import read_events, summarize
-    from yoake.digest_render import render_html, render_text
+    from yoake.digest_render import render_html, render_slack, render_text
 
     now = time.time()
     try:
@@ -194,13 +207,30 @@ def _digest(parser: argparse.ArgumentParser, log: Path, since: float, html: Path
         integrity = verify_audit_log(log)
         if html:
             html.write_text(render_html(digest, integrity), encoding="utf-8")
-    except OSError as e:
+        if slack_channel:
+            _post_to_slack(slack_channel, render_slack(digest, integrity))
+    except (OSError, ValueError, ImportError) as e:
         parser.error(str(e))
     if html:
         print(f"wrote {html}")
+    elif slack_channel:
+        print(f"posted to {slack_channel}")
     else:
         print(render_text(digest, integrity), end="")
     return 0
+
+
+def _post_to_slack(channel: str, message: dict[str, Any]) -> None:
+    try:
+        from slack_sdk import WebClient
+        from slack_sdk.errors import SlackApiError
+    except ImportError as e:
+        raise ImportError("--slack-channel needs slack_sdk: pip install yoake[slack]") from e
+    client = WebClient(token=_env("SLACK_BOT_TOKEN"))
+    try:
+        client.chat_postMessage(channel=channel, **message)
+    except SlackApiError as e:
+        raise ValueError(f"Slack didn't take the digest: {e.response['error']}") from e
 
 
 def _finding(finding: ChainFinding) -> str:

@@ -5,6 +5,18 @@ follows [Keep a Changelog](https://keepachangelog.com/).
 
 ## [Unreleased]
 
+### Added
+
+- **`yoake digest --slack-channel CHANNEL`** posts the digest to Slack
+  instead of printing it, with the bot token in `$SLACK_BOT_TOKEN` (the
+  `slack` extra, same bot as approvals). It shows up to 10 blocked, denied
+  or failed calls with their tool, reason and time, then shadow-rule hits,
+  totals and the most-used tools, and whether the log's hash chains are
+  intact. Call args are left out. Text the agent wrote is escaped, so a
+  reason containing `<!channel>` can't ping the channel. Run it from cron
+  for a morning digest. `yoake.digest_render.render_slack()` returns the
+  message for posting it yourself.
+
 ## [0.3.0] - 2026-12-07
 
 ### Changed

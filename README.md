@@ -45,7 +45,8 @@ pip install yoake
 2. **It writes it down.** The call and its outcome go into a hash-chained
    log, with PII and secrets masked, so an edited or missing entry shows up.
 3. **It tells you in the morning.** `yoake digest` puts the blocked, denied
-   and failed calls first, then the totals.
+   and failed calls first, then the totals, in your terminal or a Slack
+   channel.
 
 ## Ask the agent, or ask yoake
 

@@ -10,10 +10,9 @@ going wrong while nobody is watching.
 
 ## Next
 
-1. **Digest to Slack** — post `yoake digest` to a channel.
-2. **Limits** — spend cap, rate cap and a kill switch, with cost recorded
+1. **Limits** — spend cap, rate cap and a kill switch, with cost recorded
    in the audit log so the digest can show it.
-3. **OpenClaw plugin** — a TypeScript plugin on its `before_tool_call`
+2. **OpenClaw plugin** — a TypeScript plugin on its `before_tool_call`
    hook, so always-on agents get yoake with one install.
 
 ## Later
@@ -55,3 +54,4 @@ going wrong while nobody is watching.
   dashboard's copy.
 - `yoake digest`: what was blocked, denied or failed, then the totals, as
   text or an HTML page.
+- `yoake digest --slack-channel` posts the digest to Slack.

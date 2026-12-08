@@ -42,7 +42,7 @@ dashboard/  Next.js + Postgres: audit log, approval queue, policy editor
 | `audit.py` | `AuditEvent`, `AuditLogger`, JSONL sink |
 | `audit_chain.py` | hash chaining of audit events; verifying a log |
 | `digest.py` | summarising an audit log over a period: counts, what needs attention, per session |
-| `digest_render.py` | a digest as terminal text or a self-contained HTML page |
+| `digest_render.py` | a digest as terminal text, a self-contained HTML page or a Slack message |
 | `approval/` | `ApprovalHandler` interface, console handler, `slack.py` |
 | `scanning.py` | regex PII/secrets detectors, `contains_pii` condition |
 | `dashboard.py` | HTTP client for `dashboard/`: audit sink, approval handler, policy fetch |
@@ -144,6 +144,11 @@ mistakes about what it did, and the same log gives the same digest. The
 cost is that it only covers calls routed through yoake. Summarising
 (`digest.py`, a pure function of events and a time window) is separate
 from rendering (`digest_render.py`) so other outputs can reuse the summary.
+The Slack version leaves out call args, which the text and HTML show: a
+channel reaches more people than the log does, and the tool, reason and
+time are enough to decide whether to look closer. yoake doesn't schedule
+the digest itself; cron or a CI schedule already does that better than a
+long-running yoake process would.
 
 **How a block surfaces depends on the framework**, chosen so the model sees
 *why* and can react instead of the run crashing:

@@ -196,3 +196,68 @@ def test_digest_of_a_missing_log_is_an_error(tmp_path, capsys):
     with pytest.raises(SystemExit):
         cli.main(["digest", str(tmp_path / "nope.jsonl")])
     assert "nope.jsonl" in capsys.readouterr().err
+
+
+class FakeSlack:
+    """Stands in for slack_sdk.WebClient: `WebClient(token=...)` returns this."""
+
+    def __init__(self) -> None:
+        self.posted: list[dict[str, Any]] = []
+        self.error: str | None = None
+
+    def client(self, token: str) -> "FakeSlack":
+        assert token == "xoxb-fake"
+        return self
+
+    def chat_postMessage(self, **kwargs: Any) -> dict[str, Any]:
+        if self.error:
+            from slack_sdk.errors import SlackApiError
+
+            raise SlackApiError("refused", {"ok": False, "error": self.error})
+        self.posted.append(kwargs)
+        return {"ok": True}
+
+
+@pytest.fixture
+def fake_slack(monkeypatch) -> FakeSlack:
+    slack_sdk = pytest.importorskip("slack_sdk")
+    fake = FakeSlack()
+    monkeypatch.setattr(slack_sdk, "WebClient", fake.client)
+    monkeypatch.setenv("SLACK_BOT_TOKEN", "xoxb-fake")
+    return fake
+
+
+def test_digest_posts_to_slack(tmp_path, capsys, fake_slack):
+    log = tmp_path / "audit.jsonl"
+    AuditLogger(log_path=str(log)).record("drop_table", {"table": "users"}, "blocked", "no")
+
+    assert cli.main(["digest", str(log), "--slack-channel", "C0123"]) == 0
+    assert capsys.readouterr().out == "posted to C0123\n"
+    [message] = fake_slack.posted
+    assert message["channel"] == "C0123"
+    assert message["text"] == "yoake digest: 1 tool call in 1 session, 1 to look at"
+    assert any("drop_table" in json.dumps(block) for block in message["blocks"])
+
+
+def test_digest_to_slack_needs_the_token(tmp_path, capsys, fake_slack, monkeypatch):
+    log = tmp_path / "audit.jsonl"
+    AuditLogger(log_path=str(log)).record("read_file", {}, "allowed", "")
+    monkeypatch.delenv("SLACK_BOT_TOKEN")
+    with pytest.raises(SystemExit):
+        cli.main(["digest", str(log), "--slack-channel", "C0123"])
+    assert "$SLACK_BOT_TOKEN isn't set" in capsys.readouterr().err
+
+
+def test_digest_reports_what_slack_refused(tmp_path, capsys, fake_slack):
+    log = tmp_path / "audit.jsonl"
+    AuditLogger(log_path=str(log)).record("read_file", {}, "allowed", "")
+    fake_slack.error = "not_in_channel"
+    with pytest.raises(SystemExit):
+        cli.main(["digest", str(log), "--slack-channel", "C0123"])
+    assert "Slack didn't take the digest: not_in_channel" in capsys.readouterr().err
+
+
+def test_digest_goes_to_one_place(tmp_path, capsys):
+    with pytest.raises(SystemExit):
+        cli.main(["digest", "--html", str(tmp_path / "r.html"), "--slack-channel", "C0123"])
+    assert "not allowed with argument" in capsys.readouterr().err
