@@ -388,8 +388,26 @@ The most-used tools and a line per session follow. `--since 8h` (or `30m`,
 as one self-contained page. Args appear as they are
 in the log, so they're masked unless you turned redaction off. The
 integrity line is the file-only check from `yoake verify-audit`; run that
-command for the details of any problem. To get a digest every morning, run
-it from cron.
+command for the details of any problem.
+
+### In Slack
+
+`--slack-channel C0123ABC` posts the digest to a channel instead of
+printing it, using the same bot as Slack approvals: `pip install
+yoake[slack]`, a bot token with `chat:write` in `$SLACK_BOT_TOKEN`, and the
+bot invited to the channel. The message shows the tool, the reason and the
+time for up to 10 blocked, denied or failed calls, then the totals; it
+leaves call args out, since a channel reaches more people than the log
+does. Run `yoake digest` on the machine with the log for the rest.
+
+To get it every morning at 8, from cron:
+
+```
+0 8 * * * SLACK_BOT_TOKEN=xoxb-... yoake digest --slack-channel C0123ABC
+```
+
+To post it some other way, `yoake.digest_render.render_slack(digest,
+report)` returns the `text` and `blocks` for Slack's `chat.postMessage`.
 
 ## PII/secrets scanning
 

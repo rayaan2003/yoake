@@ -1,4 +1,5 @@
-"""Render a Digest as terminal text or a self-contained HTML page."""
+"""Render a Digest as terminal text, a self-contained HTML page or a Slack
+message."""
 
 from __future__ import annotations
 
@@ -12,6 +13,11 @@ from yoake.digest import Digest, Incident, SessionSummary
 
 _MAX_ARGS_LENGTH = 100
 _TOP_TOOLS = 10
+_SLACK_INCIDENTS = 10
+# Raw characters, before escaping. Slack rejects a block over 3000 and `&`
+# escapes to five.
+_SLACK_DETAIL_LENGTH = 500
+_SLACK_NAME_LENGTH = 100
 
 _LABELS = {
     "blocked": "blocked",
@@ -86,6 +92,91 @@ def render_html(digest: Digest, integrity: ChainReport) -> str:
     return _PAGE.format(body="\n".join(body))
 
 
+def render_slack(digest: Digest, integrity: ChainReport) -> dict[str, Any]:
+    """`text` and `blocks` for Slack's chat.postMessage. Args are left out:
+    a channel reaches more people than the log does."""
+    blocks: list[dict[str, Any]] = [
+        {"type": "header", "text": {"type": "plain_text", "text": "yoake digest"}},
+        _slack_context(_mrkdwn(_period(digest))),
+        _slack_section(
+            f"{_integrity_emoji(integrity)} Log integrity: {_mrkdwn(_integrity(integrity))}"
+        ),
+    ]
+    if not digest.calls and not digest.failed:
+        blocks.append(_slack_section("No tool calls in this period."))
+        return {"text": _slack_text(digest, integrity), "blocks": blocks}
+
+    blocks.append(_slack_section(f"*Needs your attention ({len(digest.attention)})*"))
+    blocks += _slack_incidents(digest.attention) or [
+        _slack_context("Nothing was blocked, denied or failed.")
+    ]
+    if digest.shadow:
+        heading = f"*Shadow rules would have stepped in ({len(digest.shadow)})*"
+        blocks.append(_slack_section(heading))
+        blocks += _slack_incidents(digest.shadow)
+
+    totals = f"*{_headline(digest)}*\n{_breakdown(digest)}"
+    if digest.failed:
+        totals += f"\n{digest.failed} failed after starting"
+    blocks.append(_slack_section(totals))
+    if digest.tools:
+        tools = " · ".join(f"{_code(name)} {n}" for name, n in digest.tools[:_TOP_TOOLS])
+        blocks.append(_slack_context(f"Most used: {tools}"))
+    return {"text": _slack_text(digest, integrity), "blocks": blocks}
+
+
+def _slack_text(digest: Digest, integrity: ChainReport) -> str:
+    """What Slack shows in notifications, where blocks aren't rendered."""
+    parts = [_headline(digest) if digest.calls or digest.failed else "no tool calls"]
+    if digest.attention:
+        parts.append(f"{len(digest.attention)} to look at")
+    if integrity.breaks:
+        parts.append(_count(len(integrity.breaks), "log problem"))
+    return "yoake digest: " + ", ".join(parts)
+
+
+def _integrity_emoji(report: ChainReport) -> str:
+    if report.breaks:
+        return ":warning:"
+    return ":white_check_mark:" if report.events else ":grey_question:"
+
+
+def _slack_incidents(incidents: list[Incident]) -> list[dict[str, Any]]:
+    blocks = []
+    for i in incidents[:_SLACK_INCIDENTS]:
+        line = f"*{_LABELS.get(i.action, i.action)}*  {_code(i.tool_name)}  {_when(i.timestamp)}"
+        if detail := _detail(i):
+            line += f"\n{_mrkdwn(_cut(detail, _SLACK_DETAIL_LENGTH))}"
+        blocks.append(_slack_section(line))
+    if (hidden := len(incidents) - _SLACK_INCIDENTS) > 0:
+        blocks.append(_slack_context(f"…and {hidden} more. `yoake digest` lists them all."))
+    return blocks
+
+
+def _slack_section(text: str) -> dict[str, Any]:
+    return {"type": "section", "text": {"type": "mrkdwn", "text": text}}
+
+
+def _slack_context(text: str) -> dict[str, Any]:
+    return {"type": "context", "elements": [{"type": "mrkdwn", "text": text}]}
+
+
+def _mrkdwn(text: str) -> str:
+    # Reasons and errors can carry text the agent wrote; unescaped, `<!channel>`
+    # pings everyone and `<https://x|y>` is a disguised link.
+    return text.replace("&", "&amp;").replace("<", "&lt;").replace(">", "&gt;")
+
+
+def _code(text: str) -> str:
+    # A backtick in the name would end the code span early.
+    name = _cut(text, _SLACK_NAME_LENGTH).replace("`", "'")
+    return f"`{_mrkdwn(name)}`"
+
+
+def _cut(text: str, length: int) -> str:
+    return text if len(text) <= length else text[: length - 1] + "…"
+
+
 def _period(digest: Digest) -> str:
     return f"{_when(digest.since)} to {_when(digest.until)}"
 
@@ -133,8 +224,7 @@ def _session(session: SessionSummary) -> str:
 def _args(args: dict[str, Any]) -> str:
     if not args:
         return ""
-    text = json.dumps(args, default=str, ensure_ascii=False)
-    return text if len(text) <= _MAX_ARGS_LENGTH else text[: _MAX_ARGS_LENGTH - 1] + "…"
+    return _cut(json.dumps(args, default=str, ensure_ascii=False), _MAX_ARGS_LENGTH)
 
 
 def _detail(incident: Incident) -> str:

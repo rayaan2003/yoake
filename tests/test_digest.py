@@ -1,10 +1,12 @@
 from pathlib import Path
 from typing import Any
 
+import pytest
+
 from yoake.audit import AuditLogger
 from yoake.audit_chain import ChainFinding, ChainReport, verify_audit_log
 from yoake.digest import read_events, summarize
-from yoake.digest_render import render_html, render_text
+from yoake.digest_render import render_html, render_slack, render_text
 
 INTACT = ChainReport(events=4, chains=1, unchained=0, breaks=[])
 
@@ -202,3 +204,92 @@ def test_digest_of_a_real_log_end_to_end(tmp_path: Path):
     assert "hash chains intact (2 events, 1 chain)" in text
     assert "drop_table" in text
     assert "never in prod" in text
+
+
+def slack_text(message: dict[str, Any]) -> str:
+    parts = []
+    for block in message["blocks"]:
+        if block["type"] == "context":
+            parts += [e["text"] for e in block["elements"]]
+        else:
+            parts.append(block["text"]["text"])
+    return "\n".join(parts)
+
+
+def assert_slack_accepts(message: dict[str, Any]) -> None:
+    blocks = pytest.importorskip("slack_sdk.models.blocks")
+    assert len(message["blocks"]) <= 50
+    for block in message["blocks"]:
+        blocks.Block.parse(block).validate_json()
+
+
+def test_slack_puts_attention_first_and_leaves_args_out():
+    digest = summarize(
+        [
+            event("allowed", 1),
+            event("blocked", 2, tool_name="drop_table", reason="never in prod",
+                  args={"table": "users"}),
+            event("would_block", 3, tool_name="wire", reason="shadow: over 500"),
+        ],
+        since=0,
+        until=10,
+    )
+    message = render_slack(digest, INTACT)
+    assert_slack_accepts(message)
+    text = slack_text(message)
+    assert ":white_check_mark: Log integrity: hash chains intact" in text
+    assert "*blocked*  `drop_table`" in text
+    assert "never in prod" in text
+    assert "*would block*  `wire`" in text
+    assert "users" not in text
+    assert (
+        text.index("Needs your attention (1)")
+        < text.index("Shadow rules")
+        < text.index("2 tool calls in 1 session")
+    )
+    assert message["text"] == "yoake digest: 2 tool calls in 1 session, 1 to look at"
+
+
+def test_slack_says_so_when_nothing_happened():
+    quiet = render_slack(summarize([event("allowed", 1)], since=0, until=10), INTACT)
+    assert "Nothing was blocked, denied or failed." in slack_text(quiet)
+    assert "more." not in slack_text(quiet)
+    empty = render_slack(summarize([], since=0, until=10), INTACT)
+    assert "No tool calls in this period." in slack_text(empty)
+    assert empty["text"] == "yoake digest: no tool calls"
+
+
+def test_slack_flags_a_broken_chain_even_with_no_calls():
+    broken = ChainReport(
+        events=2, chains=1, unchained=0, breaks=[ChainFinding(2, "c1", "hash mismatch")]
+    )
+    message = render_slack(summarize([], since=0, until=10), broken)
+    assert ":warning: Log integrity: 1 problem found." in slack_text(message)
+    assert message["text"] == "yoake digest: no tool calls, 1 log problem"
+
+
+def test_slack_escapes_what_the_agent_sent():
+    digest = summarize(
+        [event("failed", 1, tool_name="run`sh", reason="<!channel> see <https://x|here> & go")],
+        since=0,
+        until=10,
+    )
+    text = slack_text(render_slack(digest, INTACT))
+    assert "&lt;!channel&gt; see &lt;https://x|here&gt; &amp; go" in text
+    assert "<!channel>" not in text
+    assert "`run'sh`" in text
+
+
+def test_slack_caps_a_long_night_within_slacks_limits():
+    digest = summarize(
+        [event("blocked", t, tool_name="t" * 300, reason="&" * 5000) for t in range(25)]
+        + [event("would_block", 100 + t, tool_name=f"tool{t}") for t in range(25)],
+        since=0,
+        until=200,
+    )
+    message = render_slack(digest, INTACT)
+    assert_slack_accepts(message)
+    text = slack_text(message)
+    assert text.count("*blocked*") == 10
+    assert text.count("*would block*") == 10
+    assert text.count("…and 15 more. `yoake digest` lists them all.") == 2
