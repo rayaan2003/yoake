@@ -42,6 +42,11 @@ follows [Keep a Changelog](https://keepachangelog.com/).
 ### Changed
 
 - `yoake digest --since` rejects a zero or negative duration.
+- The website is redesigned: a halftone dawn drawn in WebGL that lights up
+  and ripples under the cursor, then the Roman night's four watches as what
+  yoake does (check, record, stop, report at daybreak), a sample digest
+  and the integrations. Without WebGL, or with reduced motion, it shows a
+  still version of the same scene.
 
 ## [0.3.0] - 2026-12-07
 

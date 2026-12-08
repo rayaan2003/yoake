@@ -2,293 +2,658 @@
 <html lang="en">
 <head>
 <meta charset="utf-8">
-<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <title>yoake: what your agent actually did</title>
 <meta name="description" content="Open-source record of every tool call your AI agent makes, written outside the agent. See what ran, what failed and what was stopped.">
+<meta name="theme-color" content="#120703">
 <meta property="og:title" content="yoake: what your agent actually did">
 <meta property="og:description" content="Your agent says it's done. yoake shows what it actually did.">
 <meta property="og:image" content="https://rayaan2003.github.io/yoake/banner.jpg">
 <meta name="twitter:card" content="summary_large_image">
-<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='8' fill='%231a1538'/%3E%3Ccircle cx='16' cy='22' r='9' fill='%23ff9a52'/%3E%3Crect y='22' width='32' height='10' fill='%231a1538'/%3E%3C/svg%3E">
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='6' fill='%23120703'/%3E%3Ccircle cx='16' cy='21' r='8' fill='%23d6632e'/%3E%3Crect y='21' width='32' height='11' fill='%23120703'/%3E%3Crect x='4' y='21' width='24' height='1.5' fill='%23f6b47c'/%3E%3C/svg%3E">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-<link href="https://fonts.googleapis.com/css2?family=Geist:wght@400;500&family=Geist+Mono:wght@400;500&family=Instrument+Serif:ital@0;1&display=swap" rel="stylesheet">
+<link href="https://fonts.googleapis.com/css2?family=Cormorant+Garamond:ital,wght@0,300;0,400;0,500;1,300;1,400&family=IBM+Plex+Mono:wght@400;500&display=swap" rel="stylesheet">
 <link href="https://fonts.googleapis.com/css2?family=Shippori+Mincho:wght@500&text=%E5%A4%9C%E6%98%8E%E3%81%91&display=swap" rel="stylesheet">
 <style>
+  /* One dawn scene you can touch, then the night's four watches on the dark sea below it. */
   :root {
-    --paper: #e9e4dc;
-    --card: #f6f2ec;
-    --ink: #1b1730;
-    --soft: #6d6779;
-    --line: #1b173018;
-    --night: #17132f;
-    --ember: #ff9a52;
-    --rose: #e2577c;
-    --grain: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='220' height='220'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='.9' numOctaves='3' stitchTiles='stitch'/%3E%3CfeColorMatrix values='0 0 0 0 .5 0 0 0 0 .5 0 0 0 0 .5 0 0 0 .9 0'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23n)'/%3E%3C/svg%3E");
-    --serif: "Instrument Serif", "Iowan Old Style", Georgia, serif;
-    --sans: "Geist", ui-sans-serif, system-ui, sans-serif;
-    --mono: "Geist Mono", ui-monospace, "SF Mono", Menlo, monospace;
+    color-scheme: dark;
+    --night: #120703;
+    --ember: #6b2410;
+    --flame: #d6632e;
+    --peach: #f6b47c;
+    --cream: #fbeedd;
+    --muted: #b8927a;
+    --line: rgba(246, 180, 124, .16);
+    --display: "Cormorant Garamond", "Cormorant", "Iowan Old Style", Garamond, Georgia, serif;
+    --mono: "IBM Plex Mono", ui-monospace, "SF Mono", Menlo, Consolas, monospace;
+    --gutter: clamp(20px, 5vw, 72px);
+    /* The horizon sits this far up the hero; the shader and the silhouettes share it. */
+    --horizon: 24%;
   }
   * { box-sizing: border-box; margin: 0; }
+  html { background: var(--night); }
   body {
-    background: var(--paper);
-    color: var(--ink);
-    font: 400 15px/1.55 var(--sans);
-    padding: 12px;
+    background: var(--night);
+    color: var(--cream);
+    font: 500 1.25rem/1.45 var(--display);
     -webkit-font-smoothing: antialiased;
+    overflow-x: hidden;
   }
-  a { color: inherit; }
-  .grid {
-    display: grid;
-    gap: 12px;
-    grid-template-columns: repeat(12, 1fr);
-    max-width: 1320px;
+  a { color: inherit; text-underline-offset: .2em; text-decoration-thickness: 1px; }
+  a:focus-visible, button:focus-visible { outline: 1px solid var(--peach); outline-offset: 4px; }
+  code { font: 400 .82em/1 var(--mono); color: var(--peach); }
+  .wrap {
+    max-width: 1280px;
     margin: 0 auto;
-  }
-  .card {
-    position: relative;
-    overflow: hidden;
-    background: var(--card);
-    border-radius: 22px;
-    padding: 26px 28px;
-    isolation: isolate;
-  }
-  /* The grain sits above the fill and below the text. */
-  .card::after {
-    content: "";
-    position: absolute;
-    inset: 0;
-    z-index: -1;
-    background: var(--grain);
-    opacity: .34;
-    mix-blend-mode: multiply;
-    pointer-events: none;
+    padding-left: max(var(--gutter), env(safe-area-inset-left, 0px));
+    padding-right: max(var(--gutter), env(safe-area-inset-right, 0px));
   }
   .label {
-    font: 500 11px/1 var(--mono);
-    letter-spacing: .12em;
+    font: 500 .72rem/1 var(--mono);
+    letter-spacing: .2em;
     text-transform: uppercase;
-    color: var(--soft);
-    margin-bottom: 18px;
+    color: var(--muted);
   }
 
+  /* ---------- hero: the dawn ---------- */
   .hero {
-    grid-column: span 8;
-    min-height: 470px;
+    position: relative;
+    min-height: max(640px, 100svh);
+    overflow: hidden;
+    isolation: isolate;
     display: flex;
     flex-direction: column;
-    justify-content: space-between;
-    color: #fff8ef;
+    /* What shows if WebGL can't run: the same light, without the dots. */
     background:
-      radial-gradient(120% 70% at 50% 118%, #ffd9a0 0%, var(--ember) 22%, var(--rose) 44%, transparent 70%),
-      radial-gradient(80% 60% at 88% 8%, #3b2a7a 0%, transparent 60%),
-      linear-gradient(180deg, #120f29 0%, #2a1f5c 46%, #6b3682 78%, #c9527c 100%);
+      radial-gradient(60% 22% at 50% calc(100% - var(--horizon)), #fbeedd 0%, #f6b47c 28%, #b8481f 58%, transparent 100%),
+      radial-gradient(120% 70% at 50% 85%, #7a2c12 0%, #2a0f06 60%, var(--night) 100%);
   }
-  .hero::after { opacity: .75; mix-blend-mode: overlay; }
-  .hero::before {
+  .hero > .wrap { width: 100%; }
+  #dawn { position: absolute; inset: 0; width: 100%; height: 100%; z-index: -2; display: block; }
+  .scenery {
+    position: absolute;
+    inset: 0;
+    z-index: -1;
+    pointer-events: none;
+  }
+  .headland {
+    position: absolute;
+    right: 0;
+    bottom: var(--horizon);
+    width: min(48vw, 680px);
+    height: auto;
+    transform: translateX(calc(var(--px, 0) * -8px));
+  }
+  .galley {
+    position: absolute;
+    left: 61%;
+    bottom: calc(var(--horizon) - 9%);
+    width: clamp(70px, 7.5vw, 118px);
+    height: auto;
+    transform: translateX(calc(var(--px, 0) * -22px));
+  }
+  .galley svg { display: block; width: 100%; height: auto; animation: swell 7s ease-in-out infinite; transform-origin: 50% 80%; }
+  @keyframes swell {
+    0%, 100% { transform: translateY(0) rotate(0deg); }
+    50% { transform: translateY(-2px) rotate(-1.2deg); }
+  }
+
+  header.top {
+    padding-top: calc(env(safe-area-inset-top, 0px) + 28px);
+    display: flex;
+    align-items: baseline;
+    justify-content: space-between;
+    gap: 24px;
+  }
+  .brand { display: flex; align-items: baseline; gap: 12px; text-decoration: none; }
+  .brand b { font: 400 1.9rem/1 var(--display); letter-spacing: .02em; }
+  .brand span { font: 500 .95rem/1 "Shippori Mincho", "Hiragino Mincho ProN", serif; color: var(--muted); }
+  nav { display: flex; gap: clamp(18px, 3vw, 36px); }
+  nav a { font: 500 .72rem/1 var(--mono); letter-spacing: .2em; text-transform: uppercase; text-decoration: none; color: var(--muted); transition: color .2s; }
+  nav a:hover { color: var(--cream); }
+
+  .thesis {
+    padding-top: clamp(56px, 13vh, 140px);
+    padding-bottom: 48px;
+    display: grid;
+    gap: 28px;
+    max-width: 1280px;
+  }
+  h1 {
+    font: 300 clamp(2.9rem, 6.6vw, 6.6rem)/.98 var(--display);
+    letter-spacing: -.015em;
+    max-width: 12.5em;
+    text-wrap: balance;
+  }
+  h1 em { font-style: italic; color: var(--peach); }
+  .lede { max-width: 31em; color: #e9d3bf; text-wrap: pretty; }
+  .actions { display: flex; flex-wrap: wrap; align-items: center; gap: 14px 28px; padding-top: 6px; }
+  .install {
+    display: inline-flex;
+    align-items: center;
+    gap: 14px;
+    padding: 12px 14px 12px 18px;
+    border: 1px solid rgba(246, 180, 124, .35);
+    background: rgba(18, 7, 3, .55);
+    backdrop-filter: blur(6px);
+    font: 400 .92rem/1 var(--mono);
+    color: var(--cream);
+  }
+  .install .p { color: var(--flame); user-select: none; }
+  .install button {
+    font: 500 .66rem/1 var(--mono);
+    letter-spacing: .18em;
+    text-transform: uppercase;
+    color: var(--night);
+    background: var(--peach);
+    border: 0;
+    padding: 7px 10px;
+    cursor: pointer;
+  }
+  .install button:hover { background: var(--cream); }
+  .more { font: 500 .72rem/1 var(--mono); letter-spacing: .2em; text-transform: uppercase; color: var(--cream); }
+
+  /* ---------- the four watches ---------- */
+  .night {
+    position: relative;
+    isolation: isolate;
+    padding-block: clamp(72px, 12vw, 150px) 0;
+  }
+  /* The hero's halftone sea, carried on and fading out... */
+  .night::before, .night::after {
     content: "";
     position: absolute;
     inset: 0;
     z-index: -1;
-    background:
-      linear-gradient(#fff1 1px, transparent 1px) 0 0 / 100% 25%,
-      linear-gradient(90deg, #fff1 1px, transparent 1px) 0 0 / 25% 100%;
-    mask-image: linear-gradient(180deg, #000 0%, transparent 85%);
+    pointer-events: none;
+    background: radial-gradient(circle, var(--dot) 0 1.15px, transparent 1.7px) 0 0 / 7px 7px;
   }
-  .hero h1 {
-    font: 400 clamp(38px, 5.4vw, 74px)/1.02 var(--serif);
-    letter-spacing: -.015em;
-    max-width: 13em;
+  .night::before {
+    --dot: rgba(214, 99, 46, .22);
+    -webkit-mask-image: linear-gradient(#000, transparent 520px);
+    mask-image: linear-gradient(#000, transparent 520px);
   }
-  .hero h1 em { color: #ffd9a8; }
-  .hero p { max-width: 34em; margin-top: 18px; color: #fff8efd0; font-size: 16px; }
-  .brand { display: flex; align-items: baseline; gap: 14px; }
-  .brand b { font: 400 30px/1 var(--serif); letter-spacing: -.01em; }
-  .brand span { font: 500 15px/1 "Shippori Mincho", serif; opacity: .8; }
-  .brand i { font: 400 12px/1 var(--mono); font-style: normal; opacity: .65; }
-  .actions { display: flex; flex-wrap: wrap; gap: 10px; margin-top: 26px; }
-  .btn {
-    display: inline-flex;
-    align-items: center;
-    gap: 8px;
-    padding: 11px 18px;
-    border-radius: 999px;
-    font: 500 14px/1 var(--sans);
-    text-decoration: none;
-    background: #fff8ef;
-    color: var(--night);
-    transition: transform .15s ease;
-  }
-  .btn:hover { transform: translateY(-1px); }
-  .btn.ghost {
-    background: #fff8ef1f;
-    color: #fff8ef;
-    border: 1px solid #fff8ef40;
-    font-family: var(--mono);
-    font-size: 12.5px;
-    user-select: all;
+  /* ...and lit where the cursor is. */
+  .night::after {
+    --dot: rgba(246, 180, 124, .55);
+    -webkit-mask-image: radial-gradient(220px circle at var(--mx, -999px) var(--my, -999px), #000, transparent);
+    mask-image: radial-gradient(220px circle at var(--mx, -999px) var(--my, -999px), #000, transparent);
   }
 
+  .watches-head { display: grid; gap: 18px; max-width: 40em; }
+  h2 {
+    font: 300 italic clamp(2.2rem, 4.4vw, 3.8rem)/1.02 var(--display);
+    letter-spacing: -.01em;
+    text-wrap: balance;
+  }
+  .watches-head p { color: #e9d3bf; max-width: 32em; }
+
+  .watches {
+    list-style: none;
+    padding: 0;
+    margin-top: clamp(48px, 7vw, 88px);
+    display: grid;
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+    border-top: 1px solid var(--line);
+  }
+  .watches li {
+    display: grid;
+    grid-template-rows: auto auto 1fr;
+    gap: 14px;
+    padding: 30px clamp(16px, 2vw, 28px) 34px 0;
+  }
+  .watches li + li { padding-left: clamp(16px, 2vw, 28px); border-left: 1px solid var(--line); }
+  .numeral {
+    display: flex;
+    align-items: baseline;
+    justify-content: space-between;
+    gap: 12px;
+  }
+  .numeral b { font: 300 3.4rem/.8 var(--display); color: var(--peach); letter-spacing: .04em; }
+  .watches h3 { font: 400 1.65rem/1.1 var(--display); text-wrap: balance; }
+  .watches p { color: #d9bfa9; font-size: 1.12rem; line-height: 1.45; }
+
+  /* ---------- the morning after ---------- */
+  .dawnreport {
+    margin-top: clamp(72px, 10vw, 128px);
+    display: grid;
+    grid-template-columns: minmax(0, 1.25fr) minmax(0, 1fr);
+    gap: clamp(32px, 5vw, 72px);
+    align-items: start;
+  }
   .term {
-    grid-column: span 4;
-    background: var(--night);
-    color: #d9d3ea;
-    font: 400 12px/1.7 var(--mono);
-  }
-  .term::after { opacity: .55; mix-blend-mode: soft-light; }
-  .term .label { color: #8f88a8; }
-  .term pre { font: inherit; white-space: pre-wrap; overflow-wrap: anywhere; }
-  .term .p { color: #8f88a8; }
-  .term .ok { color: #9be3b0; }
-  .term .bad { color: #ff8f8f; }
-  .term .warn { color: #ffc27a; }
-  .term .dim { color: #8f88a8; }
-
-  .what { grid-column: span 5; }
-  .what ol { list-style: none; padding: 0; display: grid; gap: 18px; }
-  .what li { display: grid; grid-template-columns: 34px 1fr; }
-  .what li > span { font: 400 13px/1.9 var(--mono); color: var(--rose); }
-  .what h3 { font: 400 25px/1.15 var(--serif); margin-bottom: 4px; }
-  .what p { color: var(--soft); }
-  code { font: 400 .9em var(--mono); background: var(--line); padding: 1px 5px; border-radius: 5px; }
-
-  .versus { grid-column: span 7; }
-  .versus table { width: 100%; border-collapse: collapse; }
-  .versus th {
-    text-align: left;
-    font: 400 25px/1.15 var(--serif);
-    padding-bottom: 12px;
-  }
-  .versus th:last-child { color: #c2452f; }
-  .versus td { padding: 11px 14px 11px 0; border-top: 1px solid var(--line); vertical-align: top; }
-  .versus td:first-child { font: 400 11.5px/1.9 var(--mono); color: var(--soft); white-space: nowrap; }
-  .versus td:nth-child(2) { color: var(--soft); }
-  .versus .note { margin-top: 14px; color: var(--soft); font-size: 13px; }
-
-  .open { grid-column: span 7; display: flex; flex-direction: column; justify-content: space-between; gap: 20px; }
-  .open h2 { font: 400 clamp(28px, 3vw, 40px)/1.08 var(--serif); max-width: 16em; }
-  .open p { color: var(--soft); max-width: 40em; margin-top: 10px; }
-  .open .btn { background: var(--night); color: #fff8ef; align-self: flex-start; }
-
-  .works { grid-column: span 5; }
-  .works ul { list-style: none; padding: 0; display: flex; flex-wrap: wrap; gap: 8px; }
-  .works li {
-    padding: 8px 13px;
+    min-width: 0;
     border: 1px solid var(--line);
-    border-radius: 999px;
-    font: 400 12.5px/1 var(--mono);
+    background: rgba(10, 4, 2, .78);
   }
-  .works p { color: var(--soft); margin-top: 16px; font-size: 13px; }
-
-  footer {
-    grid-column: 1 / -1;
+  .term .bar {
     display: flex;
     justify-content: space-between;
-    flex-wrap: wrap;
-    gap: 8px;
-    padding: 8px 10px 14px;
-    font: 400 11.5px/1.6 var(--mono);
-    color: var(--soft);
+    padding: 12px 18px;
+    border-bottom: 1px solid var(--line);
+  }
+  .term pre {
+    margin: 0;
+    padding: 20px 18px 24px;
+    overflow-x: auto;
+    font: 400 .8rem/1.62 var(--mono);
+    color: var(--cream);
+    font-variant-numeric: tabular-nums;
+  }
+  .term .p { color: var(--flame); }
+  .term .dim { color: #8f6d58; }
+  .term .bad { color: #f08a55; }
+  .term .warn { color: var(--peach); }
+  .term .ok { color: #c9c08f; }
+
+  .facts { display: grid; gap: 34px; padding-top: 6px; }
+  .facts div { display: grid; gap: 10px; }
+  .facts h3 { font: 400 1.65rem/1.1 var(--display); }
+  .facts p { color: #d9bfa9; font-size: 1.12rem; }
+  .facts ul { list-style: none; padding: 0; display: flex; flex-wrap: wrap; gap: 8px; }
+  .facts li {
+    font: 400 .74rem/1 var(--mono);
+    padding: 8px 10px;
+    border: 1px solid var(--line);
+    color: var(--cream);
   }
 
-  @media (max-width: 980px) {
-    .hero, .term, .what, .versus, .open, .works { grid-column: 1 / -1; }
-    .hero { min-height: 420px; }
+  footer {
+    margin-top: clamp(80px, 12vw, 150px);
+    padding-block: 28px calc(env(safe-area-inset-bottom, 0px) + 32px);
+    border-top: 1px solid var(--line);
+    display: flex;
+    flex-wrap: wrap;
+    justify-content: space-between;
+    gap: 14px 32px;
+    font: 400 .74rem/1.6 var(--mono);
+    color: var(--muted);
   }
-  @media (max-width: 560px) {
-    .card { padding: 22px 20px; border-radius: 18px; }
-    .versus td:first-child { white-space: normal; }
+  footer .links { display: flex; gap: 24px; }
+  footer i { font: 500 .9rem/1 "Shippori Mincho", "Hiragino Mincho ProN", serif; font-style: normal; color: var(--cream); }
+
+  @media (max-width: 1000px) {
+    .watches { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+    .watches li:nth-child(3) { padding-left: 0; border-left: 0; }
+    .watches li:nth-child(n + 3) { border-top: 1px solid var(--line); }
+    .dawnreport { grid-template-columns: minmax(0, 1fr); }
+  }
+  @media (max-width: 640px) {
+    body { font-size: 1.15rem; }
+    nav a.optional { display: none; }
+    .headland { width: 78vw; }
+    .galley { left: 18%; }
+    .watches { grid-template-columns: minmax(0, 1fr); }
+    .watches li, .watches li + li { padding-left: 0; border-left: 0; }
+    .watches li + li { border-top: 1px solid var(--line); }
+    .install { font-size: .84rem; }
+  }
+  @media (prefers-reduced-motion: reduce) {
+    .galley svg { animation: none; }
   }
 </style>
 </head>
 <body>
-<main class="grid">
 
-  <section class="card hero">
-    <div class="brand"><b>yoake</b><span>夜明け</span><i>daybreak</i></div>
-    <div>
-      <h1>Your agent says it&rsquo;s done. <em>Here&rsquo;s what it actually did.</em></h1>
-      <p>yoake records every tool call your AI agent makes, from outside the agent. Leave it running overnight and read what ran, what failed and what got stopped.</p>
-      <div class="actions">
-        <a class="btn" href="https://github.com/rayaan2003/yoake">GitHub &rarr;</a>
-        <span class="btn ghost">pip install yoake</span>
-      </div>
+<section class="hero" id="hero">
+  <canvas id="dawn" aria-hidden="true"></canvas>
+  <div class="scenery" aria-hidden="true">
+    <!-- A headland with a temple and cypresses; its baseline is the horizon. -->
+    <svg class="headland" viewBox="0 0 600 200" fill="#140804">
+      <path fill="#4a1d0c" opacity=".75" d="M0 200 C70 196 150 190 230 178 C300 168 360 152 430 146 C500 140 560 132 600 128 L600 200 Z"/>
+      <path d="M40 200 C110 199 170 197 220 192 C250 188 268 176 288 160 L318 138 C326 131 334 126 344 124 L492 120 C520 112 548 104 576 99 L600 96 L600 200 Z"/>
+      <rect x="360" y="118" width="112" height="4"/>
+      <rect x="365" y="114" width="102" height="4"/>
+      <rect x="370" y="86" width="5" height="28"/>
+      <rect x="387" y="86" width="5" height="28"/>
+      <rect x="404" y="86" width="5" height="28"/>
+      <rect x="421" y="86" width="5" height="28"/>
+      <rect x="438" y="86" width="5" height="28"/>
+      <rect x="455" y="86" width="5" height="28"/>
+      <rect x="364" y="79" width="104" height="7"/>
+      <polygon points="361,79 416,61 471,79"/>
+      <path d="M347 124 C341 108 342 88 347 70 C352 88 353 108 347 124 Z"/>
+      <path d="M335 127 C330 114 331 98 335 84 C339 98 340 114 335 127 Z"/>
+      <path d="M502 117 C496 100 497 80 502 62 C507 80 508 100 502 117 Z"/>
+      <path d="M516 113 C511 99 512 84 516 70 C520 84 521 99 516 113 Z"/>
+      <path d="M560 102 C555 89 556 74 560 60 C564 74 565 89 560 102 Z"/>
+    </svg>
+    <!-- A Roman galley: ram at the bow, curled stern, one square sail. -->
+    <div class="galley">
+      <svg viewBox="0 0 120 70">
+        <path fill="#e7a874" opacity=".9" d="M41 15 L75 15 C77 26 76 37 73 44 L43 44 C40 36 39 26 41 15 Z"/>
+        <path fill="#140804" d="M52 15 h2 v29 h-2 Z M63 15 h2 v29 h-2 Z" opacity=".35"/>
+        <g fill="#140804">
+          <rect x="57" y="8" width="2.2" height="44"/>
+          <rect x="37" y="13" width="42" height="2"/>
+          <path d="M2 51 L14 50 C22 56 86 56 98 48 C104 44 108 36 111 27 C114 31 112 38 108 44 C104 50 100 53 96 55 C82 61 26 61 15 55 L2 53 Z"/>
+        </g>
+        <g stroke="#140804" stroke-width="1.3" stroke-linecap="round">
+          <line x1="24" y1="56" x2="18" y2="65"/><line x1="33" y1="57" x2="27" y2="66"/>
+          <line x1="42" y1="57" x2="36" y2="66"/><line x1="51" y1="58" x2="45" y2="67"/>
+          <line x1="60" y1="58" x2="54" y2="67"/><line x1="69" y1="57" x2="63" y2="66"/>
+          <line x1="78" y1="57" x2="72" y2="66"/><line x1="87" y1="55" x2="81" y2="64"/>
+        </g>
+      </svg>
     </div>
-  </section>
+  </div>
 
-  <section class="card term" aria-label="Sample output of yoake digest">
-    <div class="label">the morning after</div>
+  <header class="top wrap">
+    <a class="brand" href="./" aria-label="yoake home"><b>yoake</b><span>夜明け</span></a>
+    <nav>
+      <a class="optional" href="https://github.com/rayaan2003/yoake/blob/master/docs/guide.md">Guide</a>
+      <a href="https://github.com/rayaan2003/yoake">GitHub</a>
+    </nav>
+  </header>
+
+  <div class="thesis wrap">
+    <h1>Your agent says it&rsquo;s done. <em>Here&rsquo;s what it actually did.</em></h1>
+    <p class="lede">yoake checks every tool call your AI agent makes, keeps a log the agent can&rsquo;t quietly edit, and hands you the night&rsquo;s record at daybreak.</p>
+    <div class="actions">
+      <div class="install"><span><span class="p">$</span> <span id="cmd">pip install yoake</span></span><button type="button" id="copy">Copy</button></div>
+      <a class="more" href="https://github.com/rayaan2003/yoake/blob/master/docs/guide.md">Read the guide &rarr;</a>
+    </div>
+  </div>
+</section>
+
+<section class="night" id="night">
+  <div class="wrap">
+    <div class="watches-head">
+      <span class="label">Quis custodiet ipsos custodes?</span>
+      <h2>Who watches the watchers?</h2>
+      <p>Rome kept the night in four watches, each with its own guard. yoake keeps the same four over an agent nobody is watching, and none of them rely on the agent&rsquo;s own account.</p>
+    </div>
+
+    <ol class="watches">
+      <li>
+        <div class="numeral"><b>I</b><span class="label">prima vigilia</span></div>
+        <h3>Every call is checked</h3>
+        <p>Before a tool runs, your policy allows it, blocks it, or holds it until a person says yes in Slack.</p>
+      </li>
+      <li>
+        <div class="numeral"><b>II</b><span class="label">secunda vigilia</span></div>
+        <h3>Every call is written down</h3>
+        <p>The call and how it ended go into a hash-chained log, so an edited or missing entry shows up.</p>
+      </li>
+      <li>
+        <div class="numeral"><b>III</b><span class="label">tertia vigilia</span></div>
+        <h3>A runaway is stopped</h3>
+        <p>Limits cap how often a tool runs and how much it spends. When calls keep failing, the breaker stops everything until <code>yoake resume</code>.</p>
+      </li>
+      <li>
+        <div class="numeral"><b>IV</b><span class="label">quarta vigilia</span></div>
+        <h3>At daybreak, the record</h3>
+        <p><code>yoake digest</code> puts what was blocked, denied or failed first, in your terminal or a Slack channel.</p>
+      </li>
+    </ol>
+
+    <div class="dawnreport">
+      <figure class="term" aria-label="Sample output of yoake digest">
+        <div class="bar"><span class="label">The morning after</span><span class="label">07:00</span></div>
 <pre><span class="p">$</span> yoake digest
 
-<span class="ok">Log integrity: hash chains intact</span>
+<span class="ok">Log integrity: hash chains intact (13 events, 2 chains)</span>
 
 Needs your attention (3)
-<span class="dim">02:14</span>  <span class="bad">failed </span>  run_shell
-       <span class="dim">exit code 1</span>
-<span class="dim">02:31</span>  <span class="bad">blocked</span>  drop_table
-       <span class="dim">{"table": "users", "env": "prod"}</span>
-       <span class="dim">never drop tables in prod</span>
-<span class="dim">03:05</span>  <span class="bad">denied </span>  send_email
-       <span class="dim">nobody answered</span>
+  <span class="dim">02:14</span>  <span class="bad">failed </span>  run_shell
+                exit code 1
+  <span class="dim">02:31</span>  <span class="bad">blocked</span>  drop_table  <span class="dim">{"table": "users"}</span>
+                never drop tables in prod
+  <span class="dim">03:05</span>  <span class="bad">denied </span>  send_email
+                bulk email needs a human <span class="dim">(nobody answered)</span>
 
 Shadow rules would have stepped in (1)
-<span class="dim">03:40</span>  <span class="warn">would block</span>  wire_transfer
+  <span class="dim">03:40</span>  <span class="warn">would block</span>  wire_transfer
 
 11 tool calls in 2 sessions
-<span class="dim">8 allowed, 1 blocked, 1 approved, 1 denied</span></pre>
-  </section>
+  <span class="dim">8 allowed, 1 blocked, 1 approved, 1 denied</span></pre>
+      </figure>
 
-  <section class="card what">
-    <div class="label">what it does</div>
-    <ol>
-      <li><span>01</span><div><h3>Checks the call</h3><p>Each tool call meets your policy before it runs: allow it, block it, or hold it until a person says yes in Slack.</p></div></li>
-      <li><span>02</span><div><h3>Writes it down</h3><p>The call and its outcome go into a hash-chained log, so an edited or missing entry shows up.</p></div></li>
-      <li><span>03</span><div><h3>Tells you in the morning</h3><p><code>yoake digest</code> puts the blocked, denied and failed calls first, then the totals.</p></div></li>
-    </ol>
-  </section>
-
-  <section class="card versus">
-    <div class="label">the difference</div>
-    <table>
-      <thead><tr><th></th><th>Ask the agent</th><th>Ask yoake</th></tr></thead>
-      <tbody>
-        <tr><td>source</td><td>Its own memory of the run</td><td>A log written at every call</td></tr>
-        <tr><td>failures</td><td>Can say &ldquo;done&rdquo; when it isn&rsquo;t</td><td>Completed or failed, as recorded</td></tr>
-        <tr><td>stopped calls</td><td>Often left out</td><td>All listed, with the reason</td></tr>
-        <tr><td>many agents</td><td>Ask each one</td><td>One report</td></tr>
-        <tr><td>after the session</td><td>Nothing left to ask</td><td>The log is still there</td></tr>
-        <tr><td>edits</td><td>No way to tell</td><td>The hash chain shows them</td></tr>
-      </tbody>
-    </table>
-    <p class="note">yoake sees the tool calls routed through it. Anything an agent does another way isn&rsquo;t in the record.</p>
-  </section>
-
-  <section class="card open">
-    <div>
-      <div class="label">open source</div>
-      <h2>Apache-2.0. No account, no telemetry, no hosted service.</h2>
-      <p>The log is a file on your disk, and it only goes to Slack or a dashboard if you point it there. Read the code, change it, run it wherever your agents run.</p>
+      <div class="facts">
+        <div>
+          <span class="label">Works with</span>
+          <ul>
+            <li>LangGraph</li>
+            <li>OpenAI Agents SDK</li>
+            <li>Claude Agent SDK</li>
+            <li>any MCP client</li>
+            <li>plain Python</li>
+          </ul>
+          <p>MCP servers need no code: put <code>yoake mcp-proxy</code> in front of them.</p>
+        </div>
+        <div>
+          <span class="label">Open source</span>
+          <h3>Apache-2.0. No account, no telemetry.</h3>
+          <p>The log is a file on your disk. It goes to Slack or a dashboard only if you point it there.</p>
+        </div>
+      </div>
     </div>
-    <a class="btn" href="https://github.com/rayaan2003/yoake">Read the source &rarr;</a>
-  </section>
 
-  <section class="card works">
-    <div class="label">works with</div>
-    <ul>
-      <li>LangGraph</li>
-      <li>OpenAI Agents SDK</li>
-      <li>Claude Agent SDK</li>
-      <li>any MCP client</li>
-      <li>plain Python functions</li>
-    </ul>
-    <p>MCP servers need no code: put the yoake proxy in front of them.</p>
-  </section>
+    <footer>
+      <span><i>夜明け</i> &nbsp;yoake: daybreak, when the night ends and you can see what happened.</span>
+      <span class="links">
+        <a href="https://github.com/rayaan2003/yoake/blob/master/docs/guide.md">Guide</a>
+        <a href="https://github.com/rayaan2003/yoake">GitHub</a>
+      </span>
+    </footer>
+  </div>
+</section>
 
-  <footer>
-    <span>yoake (夜明け): the moment the night ends and you can see what happened.</span>
-    <span><a href="https://github.com/rayaan2003/yoake">github.com/rayaan2003/yoake</a></span>
-  </footer>
+<script>
+(() => {
+  const copy = document.getElementById("copy");
+  copy.addEventListener("click", async () => {
+    const text = document.getElementById("cmd").textContent;
+    try {
+      await navigator.clipboard.writeText(text);
+      copy.textContent = "Copied";
+    } catch {
+      const range = document.createRange();
+      range.selectNodeContents(document.getElementById("cmd"));
+      getSelection().removeAllRanges();
+      getSelection().addRange(range);
+      copy.textContent = "Selected";
+    }
+    setTimeout(() => { copy.textContent = "Copy"; }, 1600);
+  });
 
-</main>
+  const night = document.getElementById("night");
+  night.addEventListener("pointermove", (e) => {
+    const r = night.getBoundingClientRect();
+    night.style.setProperty("--mx", `${e.clientX - r.left}px`);
+    night.style.setProperty("--my", `${e.clientY - r.top}px`);
+  });
+  night.addEventListener("pointerleave", () => {
+    night.style.setProperty("--mx", "-999px");
+    night.style.setProperty("--my", "-999px");
+  });
+})();
+
+(() => {
+  const hero = document.getElementById("hero");
+  const canvas = document.getElementById("dawn");
+  const gl = canvas.getContext("webgl", { antialias: false, alpha: false, powerPreference: "low-power" });
+  if (!gl) { canvas.remove(); return; }
+
+  const vertex = `
+    attribute vec2 a;
+    void main() { gl_Position = vec4(a, 0.0, 1.0); }`;
+
+  // A halftone dawn: the light at each cell's centre sets the dot's size and
+  // colour, the way a print screen would. The cursor adds a second light and
+  // pushes the dots outward.
+  const fragment = `
+    precision highp float;
+    uniform vec2 u_res;
+    uniform float u_time;
+    uniform vec2 u_mouse;
+    uniform float u_hover;
+    uniform float u_cell;
+    uniform float u_sunx;
+    uniform float u_dpr;
+    uniform float u_horizon;
+
+    const vec3 NIGHT = vec3(0.071, 0.027, 0.012);
+    const vec3 EMBER = vec3(0.42, 0.14, 0.06);
+    const vec3 FLAME = vec3(0.84, 0.39, 0.18);
+    const vec3 PEACH = vec3(0.965, 0.706, 0.486);
+    const vec3 CREAM = vec3(0.984, 0.933, 0.867);
+
+    float hash(vec2 p) { return fract(sin(dot(p, vec2(127.1, 311.7))) * 43758.5453); }
+
+    float light(vec2 uv, vec2 cell) {
+      float aspect = u_res.x / u_res.y;
+      vec2 d = vec2((uv.x - u_sunx) * aspect, uv.y - u_horizon);
+      float breathe = 1.0 + 0.04 * sin(u_time * 0.25);
+      float glow = exp(-(d.x * d.x * 1.1 + d.y * d.y * 14.0) * 2.4) * breathe;
+      float halo = exp(-(d.x * d.x * 0.45 + d.y * d.y * 3.2) * 1.6);
+      if (uv.y >= u_horizon) {
+        float sky = 0.035 + 0.34 * halo + 0.8 * glow;
+        // The upper sky stays dark, so the words over it stay readable.
+        return sky * mix(1.0, 0.3, smoothstep(u_horizon + 0.1, 0.8, uv.y));
+      }
+      float depth = (u_horizon - uv.y) / u_horizon;
+      float column = exp(-pow(d.x * (2.2 + depth * 3.0), 2.0));
+      float wave = 0.5 + 0.5 * sin(cell.y * 1.7 - u_time * 1.1 + sin(cell.x * 0.17 + u_time * 0.6) * 2.2);
+      float sea = (0.06 + 0.45 * glow + 0.18 * halo) * (1.0 - depth);
+      return sea + column * (0.85 - 0.7 * depth) * mix(0.45, 1.0, wave) * (1.0 - depth * 0.6);
+    }
+
+    void main() {
+      vec2 p = gl_FragCoord.xy;
+      vec2 cell = floor(p / u_cell);
+      vec2 c = (cell + 0.5) * u_cell;
+      vec2 uv = c / u_res;
+
+      float L = light(uv, cell);
+      vec2 v = (uv - vec2(0.5, 0.45)) * vec2(1.0, 1.25);
+      L *= 1.0 - smoothstep(0.35, 0.95, length(v)) * 0.75;
+
+      vec2 toC = c - u_mouse;
+      float dist2 = dot(toC, toC);
+      float r = 230.0 * u_dpr;
+      float m = exp(-dist2 / (r * r)) * u_hover;
+      float ring = sin(sqrt(dist2) / (11.0 * u_dpr) - u_time * 2.6);
+      L += m * (0.22 + 0.09 * ring);
+      L += (hash(cell) - 0.5) * 0.05;
+      L = clamp(L, 0.0, 1.0);
+
+      vec2 push = dist2 > 0.0 ? normalize(toC) * m * u_cell * 0.24 : vec2(0.0);
+      float radius = u_cell * 0.5 * (0.22 + 0.78 * sin(3.14159 * min(L * 0.95 + 0.05, 1.0)));
+      float a = 1.0 - smoothstep(radius - 0.9, radius + 0.9, length(p - c - push));
+
+      vec3 bg = mix(NIGHT, FLAME * 0.5, smoothstep(0.18, 0.62, L));
+      bg = mix(bg, CREAM, smoothstep(0.62, 1.0, L));
+      vec3 dotc = mix(EMBER, FLAME, smoothstep(0.05, 0.55, L));
+      dotc = mix(dotc, PEACH, smoothstep(0.72, 1.0, L));
+      gl_FragColor = vec4(mix(bg, dotc, a), 1.0);
+    }`;
+
+  function shader(type, source) {
+    const s = gl.createShader(type);
+    gl.shaderSource(s, source);
+    gl.compileShader(s);
+    if (!gl.getShaderParameter(s, gl.COMPILE_STATUS)) throw new Error(gl.getShaderInfoLog(s));
+    return s;
+  }
+  let program;
+  try {
+    program = gl.createProgram();
+    gl.attachShader(program, shader(gl.VERTEX_SHADER, vertex));
+    gl.attachShader(program, shader(gl.FRAGMENT_SHADER, fragment));
+    gl.linkProgram(program);
+    if (!gl.getProgramParameter(program, gl.LINK_STATUS)) throw new Error(gl.getProgramInfoLog(program));
+  } catch (err) {
+    console.warn("yoake: no WebGL dawn,", err);
+    canvas.remove();
+    return;
+  }
+  gl.useProgram(program);
+  gl.bindBuffer(gl.ARRAY_BUFFER, gl.createBuffer());
+  // One triangle that covers the screen.
+  gl.bufferData(gl.ARRAY_BUFFER, new Float32Array([-1, -1, 3, -1, -1, 3]), gl.STATIC_DRAW);
+  const loc = gl.getAttribLocation(program, "a");
+  gl.enableVertexAttribArray(loc);
+  gl.vertexAttribPointer(loc, 2, gl.FLOAT, false, 0, 0);
+  const u = Object.fromEntries(
+    ["u_res", "u_time", "u_mouse", "u_hover", "u_cell", "u_sunx", "u_dpr", "u_horizon"]
+      .map((name) => [name, gl.getUniformLocation(program, name)])
+  );
+  const horizon = parseFloat(getComputedStyle(document.documentElement).getPropertyValue("--horizon")) / 100;
+
+  const still = matchMedia("(prefers-reduced-motion: reduce)");
+  const fine = matchMedia("(hover: hover) and (pointer: fine)");
+  let dpr = 1;
+  const pointer = { x: 0, y: 0, tx: 0, ty: 0, hover: 0, target: 0 };
+
+  function resize() {
+    dpr = Math.min(window.devicePixelRatio || 1, 1.75);
+    canvas.width = Math.round(canvas.clientWidth * dpr);
+    canvas.height = Math.round(canvas.clientHeight * dpr);
+    gl.viewport(0, 0, canvas.width, canvas.height);
+    gl.uniform2f(u.u_res, canvas.width, canvas.height);
+    gl.uniform1f(u.u_cell, (canvas.clientWidth < 640 ? 6 : 7) * dpr);
+    gl.uniform1f(u.u_dpr, dpr);
+    gl.uniform1f(u.u_horizon, horizon);
+  }
+
+  hero.addEventListener("pointermove", (e) => {
+    if (e.pointerType !== "mouse") return;
+    const r = canvas.getBoundingClientRect();
+    pointer.tx = (e.clientX - r.left) * dpr;
+    pointer.ty = (r.bottom - e.clientY) * dpr;
+    pointer.target = 1;
+  });
+  hero.addEventListener("pointerleave", () => { pointer.target = 0; });
+
+  function draw(t) {
+    const seconds = t / 1000;
+    if (!fine.matches) {
+      // No cursor to follow: a light drifts slowly across the water instead.
+      pointer.tx = canvas.width * (0.5 + 0.32 * Math.sin(seconds * 0.17));
+      pointer.ty = canvas.height * (horizon * 0.55 + 0.05 * Math.sin(seconds * 0.23));
+      pointer.target = 0.7;
+    }
+    pointer.x += (pointer.tx - pointer.x) * 0.08;
+    pointer.y += (pointer.ty - pointer.y) * 0.08;
+    pointer.hover += (pointer.target - pointer.hover) * 0.05;
+    const across = canvas.width ? pointer.x / canvas.width - 0.5 : 0;
+    hero.style.setProperty("--px", (across * 2 * pointer.hover).toFixed(3));
+
+    gl.uniform1f(u.u_time, seconds);
+    gl.uniform2f(u.u_mouse, pointer.x, pointer.y);
+    gl.uniform1f(u.u_hover, pointer.hover);
+    gl.uniform1f(u.u_sunx, 0.5 + 0.05 * across * pointer.hover);
+    gl.drawArrays(gl.TRIANGLES, 0, 3);
+  }
+
+  let visible = true;
+  let frame = 0;
+  function loop(t) {
+    draw(t);
+    frame = visible && !still.matches ? requestAnimationFrame(loop) : 0;
+  }
+  function start() {
+    if (!frame) frame = requestAnimationFrame(loop);
+  }
+  new IntersectionObserver(([entry]) => {
+    visible = entry.isIntersecting && !document.hidden;
+    if (visible) start();
+  }).observe(hero);
+  document.addEventListener("visibilitychange", () => {
+    visible = !document.hidden;
+    if (visible) start();
+  });
+  window.addEventListener("resize", () => { resize(); draw(performance.now()); });
+  still.addEventListener("change", start);
+
+  resize();
+  pointer.x = pointer.tx = canvas.width * 0.5;
+  pointer.y = pointer.ty = canvas.height * horizon;
+  start();
+})();
+</script>
 </body>
 </html>
