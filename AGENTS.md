@@ -41,6 +41,8 @@ this file.
 src/yoake/                the package (PyPI and import: `yoake`)
   policy.py                 Rule, PolicyEngine, Decision, condition helpers
   limits.py                 Limit: call counts or summed args over a window
+  stop.py                   the stop file behind `yoake stop` / `resume`
+  breaker.py                Breaker: stops everything after too much trouble
   config.py                 declarative YAML policy loading
   guard.py                  evaluate_and_record() — the one policy/audit/
                             approval core every integration reuses — plus
@@ -60,7 +62,8 @@ src/yoake/                the package (PyPI and import: `yoake`)
     openai_agents.py          guarded_tools()
     claude_agent_sdk.py       guarded_hooks(), guarded_can_use_tool()
   mcp_proxy.py              stdio MCP proxy: checks tools/call, relays the rest
-  cli.py                    the `yoake` command (`mcp-proxy`, `verify-audit`, `digest`)
+  cli.py                    the `yoake` command (`mcp-proxy`, `verify-audit`, `digest`,
+                            `stop`, `resume`)
 tests/                    pytest suite, one file per module — framework tests
                           run against the real installed package, never a mock
   e2e/                      SDK against a running dashboard + Postgres; skipped

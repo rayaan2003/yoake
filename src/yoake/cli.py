@@ -129,7 +129,27 @@ def main(argv: Sequence[str] | None = None) -> int:
         help="post to this Slack channel instead of printing ($SLACK_BOT_TOKEN)",
     )
 
+    stop = commands.add_parser(
+        "stop",
+        help="block every tool call yoake guards on this machine, until `yoake resume`",
+        description=(
+            "Write the stop file ($YOAKE_STOP_FILE, default ~/.yoake/STOP). While it "
+            "exists every agent and MCP proxy using yoake blocks every tool call, "
+            "giving the reason. The agents keep running; they just can't act."
+        ),
+    )
+    stop.add_argument("reason", nargs="?", default="", help="shown with every blocked call")
+    commands.add_parser(
+        "resume",
+        help="let tool calls run again after `yoake stop` or the breaker",
+        description="Remove the stop file.",
+    )
+
     args = parser.parse_args(argv)
+    if args.command == "stop":
+        return _stop(parser, args.reason)
+    if args.command == "resume":
+        return _resume(parser)
     if args.command == "verify-audit":
         return _verify_audit(parser, args.log, args.dashboard_url)
     if args.command == "digest":
@@ -228,6 +248,31 @@ def _post_to_slack(channel: str, message: dict[str, Any]) -> None:
         client.chat_postMessage(channel=channel, **message)
     except SlackApiError as e:
         raise ValueError(f"Slack didn't take the digest: {e.response['error']}") from e
+
+
+def _stop(parser: argparse.ArgumentParser, reason: str) -> int:
+    from yoake.stop import current_stop, stop
+
+    if (already := current_stop()) is not None:
+        print(f"already {already.describe()}")
+        return 0
+    try:
+        stopped = stop(reason, by="yoake stop", at=time.time())
+    except OSError as e:
+        parser.error(str(e))
+    print(f"{stopped.describe()}. Every tool call yoake guards is blocked until `yoake resume`.")
+    return 0
+
+
+def _resume(parser: argparse.ArgumentParser) -> int:
+    from yoake.stop import resume
+
+    try:
+        previous = resume()
+    except OSError as e:
+        parser.error(str(e))
+    print(f"resumed; was {previous.describe()}" if previous else "wasn't stopped")
+    return 0
 
 
 def _finding(finding: ChainFinding) -> str:

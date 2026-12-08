@@ -7,6 +7,18 @@ follows [Keep a Changelog](https://keepachangelog.com/).
 
 ### Added
 
+- **`yoake stop [REASON]` and `yoake resume`.** `stop` writes
+  `~/.yoake/STOP` (or `$YOAKE_STOP_FILE`); while it exists, every agent and
+  MCP proxy using yoake on the machine blocks every tool call, before any
+  rule or limit and even in shadow mode, with the reason. Running agents
+  stop at once and stay stopped through restarts. A stop file that exists
+  but can't be read still stops.
+- **Breaker.** `breaker: {trip_after: 5, within: 10m}` in a policy (or
+  `PolicyEngine(breaker=Breaker(...))`) stops everything, by writing the
+  stop file, after that many blocked, denied or failed calls in the
+  window. It stays stopped until `yoake resume`. Off unless set, and off in
+  shadow mode.
+
 - **Limits** cap how often a tool runs (`max_calls: 20, per: 1h`) or how
   much of one argument adds up (`sum_arg: amount, max: 500, per: 24h`)
   over a sliding window, under `limits:` in a YAML policy or

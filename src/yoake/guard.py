@@ -26,6 +26,7 @@ from yoake.audit import AuditLogger
 from yoake.limits import Reservation, reserve
 from yoake.policy import Action, Decision, PolicyEngine
 from yoake.scanning import redact
+from yoake.stop import current_stop
 
 
 class BlockedByPolicy(Exception):
@@ -100,13 +101,19 @@ def _evaluate(
     needs none) and a function that records and returns the final outcome
     once the caller has the approval decision."""
     call_id = call_id or str(uuid.uuid4())
-    decision = policy.evaluate(tool_name, args)
+    if policy.breaker is not None and not policy.shadow:
+        audit.watch(policy.breaker.observe)
 
     def record(action: str, reason: str, approver: str = "") -> None:
         audit.record(tool_name, args, action, reason, call_id=call_id, approver=approver)
 
-    if decision.shadow is not None:
-        record(f"would_{decision.shadow.action.value}", decision.shadow.reason)
+    # Checked before the rules, and in shadow mode too: a person asked for it.
+    if (stopped := current_stop()) is not None:
+        decision = Decision(Action.BLOCK, None, tool_name, args, stopped.describe())
+    else:
+        decision = policy.evaluate(tool_name, args)
+        if decision.shadow is not None:
+            record(f"would_{decision.shadow.action.value}", decision.shadow.reason)
 
     reservation: Reservation | None = None
     if decision.action != Action.BLOCK and policy.limits:

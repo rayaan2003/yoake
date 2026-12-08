@@ -17,10 +17,12 @@ integrations/<framework>.py         mcp_proxy.py (yoake mcp-proxy)
         │
         ▼
 guard.evaluate_and_record()         the one enforcement core
+        ├─ stop.current_stop()      stop file present → block, nothing else checked
         ├─ PolicyEngine.evaluate()  → Decision (+ shadow decision)
         ├─ limits.reserve()         unless blocked: over a limit → block/approve
         ├─ ApprovalHandler          only if the decision is APPROVE
         └─ AuditLogger.record()     every decision, including would_*
+                                    → Breaker.observe(): too much trouble → stop file
         │
         ▼
 tool runs, or the framework gets a "blocked" result
@@ -39,6 +41,8 @@ dashboard/  Next.js + Postgres: audit log, approval queue, policy editor
 |---|---|
 | `policy.py` | `Rule`, `PolicyEngine`, `Decision`, condition helpers |
 | `limits.py` | `Limit`: call counts or summed args over a sliding window |
+| `stop.py` | the stop file behind `yoake stop` / `resume` |
+| `breaker.py` | `Breaker`: writes the stop file after too many blocked, denied or failed calls |
 | `config.py` | YAML → `PolicyEngine`, condition-type registry |
 | `guard.py` | `evaluate_and_record()`, `guard()` / `guard_tools()` for plain callables and LangChain tools |
 | `audit.py` | `AuditEvent`, `AuditLogger`, JSONL sink |
@@ -50,7 +54,7 @@ dashboard/  Next.js + Postgres: audit log, approval queue, policy editor
 | `dashboard.py` | HTTP client for `dashboard/`: audit sink, approval handler, policy fetch |
 | `integrations/` | agent-framework adapters only |
 | `mcp_proxy.py` | stdio MCP proxy that checks `tools/call` and relays everything else |
-| `cli.py` | the `yoake` command (`mcp-proxy`, `verify-audit`, `digest`) |
+| `cli.py` | the `yoake` command (`mcp-proxy`, `verify-audit`, `digest`, `stop`, `resume`) |
 
 ### Where new things go
 
@@ -67,6 +71,18 @@ dashboard/  Next.js + Postgres: audit log, approval queue, policy editor
   entry in `config._CONDITION_BUILDERS` so YAML can use it.
 
 ## Design decisions
+
+**The kill switch is a file.** `yoake stop` has to reach agents it knows
+nothing about: SDK agents in other processes, MCP proxies started by an
+editor. A file every process checks on each tool call needs no
+registration, no server and no restart, survives the agents restarting,
+and can be made by hand. Checking it costs one failed `open` per call.
+It's checked before the rules and in shadow mode, since a person asked for
+it, and a stop file that exists but can't be read still stops. The breaker
+trips by writing the same file rather than holding state of its own, so a
+tripped breaker stops every agent, persists, and is cleared the same way.
+It watches audit events (`AuditLogger.watch`) because a call failing is
+reported only to the audit log, after the decision.
 
 **Limits count what yoake can see.** yoake sits at the tool call, not the
 model call, and the MCP proxy never sees a model at all, so a limit caps

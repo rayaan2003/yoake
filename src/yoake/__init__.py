@@ -5,6 +5,7 @@ from yoake.approval import (
     ConsoleApprovalHandler,
 )
 from yoake.audit import AuditLogger
+from yoake.breaker import Breaker
 from yoake.config import PolicyConfigError, load_policy_from_yaml
 from yoake.guard import guard, guard_tools
 from yoake.limits import Limit
@@ -23,6 +24,7 @@ __all__ = [
     "ApprovalHandler",
     "ApprovalRequest",
     "AuditLogger",
+    "Breaker",
     "ConsoleApprovalHandler",
     "Limit",
     "PolicyConfigError",

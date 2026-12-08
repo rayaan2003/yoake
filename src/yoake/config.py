@@ -31,6 +31,9 @@ Schema:
         action: approve              # block (default) or approve once over
         reason: "refunds over 500 a day need a human"   # optional
         shadow: false                # optional, as for rules
+    breaker:                         # optional; stop every tool call after...
+      trip_after: 5                  # ...this many blocked, denied or failed calls...
+      within: 10m                    # ...in this window, until `yoake resume`
 """
 
 from __future__ import annotations
@@ -41,6 +44,7 @@ from typing import Any
 
 import yaml
 
+from yoake.breaker import Breaker
 from yoake.limits import Limit, parse_duration
 from yoake.policy import (
     Action,
@@ -84,6 +88,8 @@ def policy_from_dict(data: dict[str, Any]) -> PolicyEngine:
     for raw_rule in data.get("rules", []):
         engine.add_rule(_rule_from_dict(raw_rule))
     engine.limits = [_limit_from_dict(raw) for raw in data.get("limits", [])]
+    if "breaker" in data:
+        engine.breaker = _breaker_from_dict(data["breaker"])
     return engine
 
 
@@ -131,6 +137,22 @@ def _limit_from_dict(raw: dict[str, Any]) -> Limit:
             name=raw.get("name", ""),
             shadow=_parse_shadow(raw.get("shadow", False)),
         )
+    except ValueError as e:
+        raise PolicyConfigError(str(e)) from e
+
+
+def _breaker_from_dict(raw: dict[str, Any]) -> Breaker:
+    try:
+        trip_after = raw["trip_after"]
+        within = parse_duration(str(raw["within"]))
+    except KeyError as e:
+        raise PolicyConfigError(f"breaker missing required field: {e}") from e
+    except ValueError as e:
+        raise PolicyConfigError(f"breaker within: {e}") from e
+    if isinstance(trip_after, bool) or not isinstance(trip_after, int):
+        raise PolicyConfigError(f"breaker trip_after must be a whole number, got {trip_after!r}")
+    try:
+        return Breaker(trip_after=trip_after, within=within)
     except ValueError as e:
         raise PolicyConfigError(str(e)) from e
 
