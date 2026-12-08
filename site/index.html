@@ -177,9 +177,9 @@
   }
   /* ...and lit where the cursor is. */
   .night::after {
-    --dot: rgba(246, 180, 124, .55);
-    -webkit-mask-image: radial-gradient(220px circle at var(--mx, -999px) var(--my, -999px), #000, transparent);
-    mask-image: radial-gradient(220px circle at var(--mx, -999px) var(--my, -999px), #000, transparent);
+    --dot: rgba(246, 180, 124, .3);
+    -webkit-mask-image: radial-gradient(140px circle at var(--mx, -999px) var(--my, -999px), #000, transparent);
+    mask-image: radial-gradient(140px circle at var(--mx, -999px) var(--my, -999px), #000, transparent);
   }
 
   .watches-head { display: grid; gap: 18px; max-width: 40em; }
@@ -533,14 +533,14 @@ Shadow rules would have stepped in (1)
 
       vec2 toC = c - u_mouse;
       float dist2 = dot(toC, toC);
-      float r = 230.0 * u_dpr;
+      float r = 130.0 * u_dpr;
       float m = exp(-dist2 / (r * r)) * u_hover;
       float ring = sin(sqrt(dist2) / (11.0 * u_dpr) - u_time * 2.6);
-      L += m * (0.22 + 0.09 * ring);
+      L += m * (0.08 + 0.05 * ring);
       L += (hash(cell) - 0.5) * 0.05;
       L = clamp(L, 0.0, 1.0);
 
-      vec2 push = dist2 > 0.0 ? normalize(toC) * m * u_cell * 0.24 : vec2(0.0);
+      vec2 push = dist2 > 0.0 ? normalize(toC) * m * u_cell * 0.2 : vec2(0.0);
       float radius = u_cell * 0.5 * (0.22 + 0.78 * sin(3.14159 * min(L * 0.95 + 0.05, 1.0)));
       float a = 1.0 - smoothstep(radius - 0.9, radius + 0.9, length(p - c - push));
 
