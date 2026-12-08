@@ -115,20 +115,22 @@
   nav a:hover { color: var(--cream); }
 
   .thesis {
-    padding-top: clamp(56px, 13vh, 140px);
+    padding-top: clamp(40px, 9vh, 110px);
     padding-bottom: 48px;
     display: grid;
-    gap: 28px;
+    gap: 24px;
     max-width: 1280px;
   }
   h1 {
-    font: 300 clamp(2.9rem, 6.6vw, 6.6rem)/.98 var(--display);
-    letter-spacing: -.015em;
-    max-width: 12.5em;
+    font: 300 clamp(2.5rem, 4.6vw, 4.9rem)/1 var(--display);
+    letter-spacing: -.01em;
+    max-width: 14em;
     text-wrap: balance;
   }
   h1 em { font-style: italic; color: var(--peach); }
-  .lede { max-width: 31em; color: #e9d3bf; text-wrap: pretty; }
+  /* A soft dark halo keeps small text readable where it crosses the glow. */
+  .thesis p, .thesis .more { text-shadow: 0 0 14px var(--night), 0 0 4px var(--night); }
+  .lede { max-width: 30em; color: var(--cream); font-size: 1.3rem; text-wrap: pretty; }
   .actions { display: flex; flex-wrap: wrap; align-items: center; gap: 14px 28px; padding-top: 6px; }
   .install {
     display: inline-flex;
@@ -153,7 +155,7 @@
     cursor: pointer;
   }
   .install button:hover { background: var(--cream); }
-  .free { color: #d9bfa9; }
+  .free { color: var(--cream); }
   .more { font: 500 .72rem/1 var(--mono); letter-spacing: .2em; text-transform: uppercase; color: var(--cream); }
 
   /* ---------- the four watches ---------- */
@@ -500,7 +502,7 @@ Shadow rules would have stepped in (1)
 
     const vec3 NIGHT = vec3(0.071, 0.027, 0.012);
     const vec3 EMBER = vec3(0.42, 0.14, 0.06);
-    const vec3 FLAME = vec3(0.84, 0.39, 0.18);
+    const vec3 FLAME = vec3(0.74, 0.31, 0.13);
     const vec3 PEACH = vec3(0.965, 0.706, 0.486);
     const vec3 CREAM = vec3(0.984, 0.933, 0.867);
 
@@ -510,18 +512,18 @@ Shadow rules would have stepped in (1)
       float aspect = u_res.x / u_res.y;
       vec2 d = vec2((uv.x - u_sunx) * aspect, uv.y - u_horizon);
       float breathe = 1.0 + 0.04 * sin(u_time * 0.25);
-      float glow = exp(-(d.x * d.x * 1.1 + d.y * d.y * 14.0) * 2.4) * breathe;
-      float halo = exp(-(d.x * d.x * 0.45 + d.y * d.y * 3.2) * 1.6);
+      float glow = exp(-(d.x * d.x * 1.4 + d.y * d.y * 20.0) * 2.4) * breathe;
+      float halo = exp(-(d.x * d.x * 0.6 + d.y * d.y * 5.0) * 1.6);
       if (uv.y >= u_horizon) {
-        float sky = 0.035 + 0.34 * halo + 0.8 * glow;
+        float sky = 0.03 + 0.24 * halo + 0.72 * glow;
         // The upper sky stays dark, so the words over it stay readable.
-        return sky * mix(1.0, 0.3, smoothstep(u_horizon + 0.1, 0.8, uv.y));
+        return sky * mix(1.0, 0.22, smoothstep(u_horizon + 0.05, 0.62, uv.y));
       }
       float depth = (u_horizon - uv.y) / u_horizon;
       float column = exp(-pow(d.x * (2.2 + depth * 3.0), 2.0));
       float wave = 0.5 + 0.5 * sin(cell.y * 1.7 - u_time * 1.1 + sin(cell.x * 0.17 + u_time * 0.6) * 2.2);
-      float sea = (0.06 + 0.45 * glow + 0.18 * halo) * (1.0 - depth);
-      return sea + column * (0.85 - 0.7 * depth) * mix(0.45, 1.0, wave) * (1.0 - depth * 0.6);
+      float sea = (0.05 + 0.4 * glow + 0.12 * halo) * (1.0 - depth);
+      return sea + column * (0.75 - 0.65 * depth) * mix(0.4, 1.0, wave) * (1.0 - depth * 0.6);
     }
 
     void main() {
@@ -547,7 +549,7 @@ Shadow rules would have stepped in (1)
       float radius = u_cell * 0.5 * (0.22 + 0.78 * sin(3.14159 * min(L * 0.95 + 0.05, 1.0)));
       float a = 1.0 - smoothstep(radius - 0.9, radius + 0.9, length(p - c - push));
 
-      vec3 bg = mix(NIGHT, FLAME * 0.5, smoothstep(0.18, 0.62, L));
+      vec3 bg = mix(NIGHT, FLAME * 0.42, smoothstep(0.2, 0.66, L));
       bg = mix(bg, CREAM, smoothstep(0.62, 1.0, L));
       vec3 dotc = mix(EMBER, FLAME, smoothstep(0.05, 0.55, L));
       dotc = mix(dotc, PEACH, smoothstep(0.72, 1.0, L));
