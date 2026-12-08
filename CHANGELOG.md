@@ -42,11 +42,12 @@ follows [Keep a Changelog](https://keepachangelog.com/).
 ### Changed
 
 - `yoake digest --since` rejects a zero or negative duration.
-- The website is redesigned: a halftone dawn drawn in WebGL that lights up
-  and ripples under the cursor, then the Roman night's four watches as what
-  yoake does (check, record, stop, report at daybreak), a sample digest
-  and the integrations. Without WebGL, or with reduced motion, it shows a
-  still version of the same scene.
+- The website is redesigned: a Roman statue working at a laptop, printed
+  in purple halftone by a WebGL shader that ripples under the cursor, with
+  the Claude, OpenAI and Gemini marks floating over the laptop; then one
+  comparison table (ask the agent vs ask yoake), a sample digest and what
+  it works with. Without WebGL the hero falls back to a plain gradient, and
+  reduced motion gets a still frame.
 
 ## [0.3.0] - 2026-12-07
 
