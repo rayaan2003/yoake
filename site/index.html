@@ -2,293 +2,541 @@
 <html lang="en">
 <head>
 <meta charset="utf-8">
-<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <title>yoake: what your agent actually did</title>
-<meta name="description" content="Open-source record of every tool call your AI agent makes, written outside the agent. See what ran, what failed and what was stopped.">
+<meta name="description" content="Free, open-source record of every tool call your AI agent makes, written outside the agent. See what ran, what failed and what was stopped.">
+<meta name="theme-color" content="#17104a">
 <meta property="og:title" content="yoake: what your agent actually did">
 <meta property="og:description" content="Your agent says it's done. yoake shows what it actually did.">
 <meta property="og:image" content="https://rayaan2003.github.io/yoake/banner.jpg">
 <meta name="twitter:card" content="summary_large_image">
-<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='8' fill='%231a1538'/%3E%3Ccircle cx='16' cy='22' r='9' fill='%23ff9a52'/%3E%3Crect y='22' width='32' height='10' fill='%231a1538'/%3E%3C/svg%3E">
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='6' fill='%2317104a'/%3E%3Ccircle cx='16' cy='21' r='8' fill='%238c73f2'/%3E%3Crect y='21' width='32' height='11' fill='%2317104a'/%3E%3Crect x='4' y='21' width='24' height='1.5' fill='%23f7f0fb'/%3E%3C/svg%3E">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-<link href="https://fonts.googleapis.com/css2?family=Geist:wght@400;500&family=Geist+Mono:wght@400;500&family=Instrument+Serif:ital@0;1&display=swap" rel="stylesheet">
+<link href="https://fonts.googleapis.com/css2?family=Cormorant+Garamond:ital,wght@0,300;0,400;0,500;1,300;1,400&family=IBM+Plex+Mono:wght@400;500&display=swap" rel="stylesheet">
 <link href="https://fonts.googleapis.com/css2?family=Shippori+Mincho:wght@500&text=%E5%A4%9C%E6%98%8E%E3%81%91&display=swap" rel="stylesheet">
 <style>
+  /* A marble Roman at a laptop, printed in halftone, with the words in the haze beside him; then one table. */
   :root {
-    --paper: #e9e4dc;
-    --card: #f6f2ec;
-    --ink: #1b1730;
-    --soft: #6d6779;
-    --line: #1b173018;
-    --night: #17132f;
-    --ember: #ff9a52;
-    --rose: #e2577c;
-    --grain: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='220' height='220'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='.9' numOctaves='3' stitchTiles='stitch'/%3E%3CfeColorMatrix values='0 0 0 0 .5 0 0 0 0 .5 0 0 0 0 .5 0 0 0 .9 0'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23n)'/%3E%3C/svg%3E");
-    --serif: "Instrument Serif", "Iowan Old Style", Georgia, serif;
-    --sans: "Geist", ui-sans-serif, system-ui, sans-serif;
-    --mono: "Geist Mono", ui-monospace, "SF Mono", Menlo, monospace;
+    color-scheme: light;
+    --deep: #17104a;
+    --ink: #1f165c;
+    --violet: #4d38c7;
+    --lilac: #8c73f2;
+    --paper: #f7f0fb;
+    --mist: #ddd3f5;
+    --line: rgba(247, 240, 251, .16);
+    --display: "Cormorant Garamond", "Cormorant", "Iowan Old Style", Garamond, Georgia, serif;
+    --mono: "IBM Plex Mono", ui-monospace, "SF Mono", Menlo, Consolas, monospace;
+    --gutter: clamp(20px, 5vw, 72px);
   }
   * { box-sizing: border-box; margin: 0; }
+  html { background: var(--deep); }
   body {
-    background: var(--paper);
-    color: var(--ink);
-    font: 400 15px/1.55 var(--sans);
-    padding: 12px;
+    background: var(--deep);
+    color: var(--paper);
+    font: 500 1.2rem/1.45 var(--display);
     -webkit-font-smoothing: antialiased;
+    overflow-x: hidden;
   }
-  a { color: inherit; }
-  .grid {
-    display: grid;
-    gap: 12px;
-    grid-template-columns: repeat(12, 1fr);
+  a { color: inherit; text-underline-offset: .2em; text-decoration-thickness: 1px; }
+  a:focus-visible, button:focus-visible { outline: 1px solid currentColor; outline-offset: 4px; }
+  code { font: 400 .8em/1 var(--mono); }
+  .wrap {
     max-width: 1320px;
     margin: 0 auto;
-  }
-  .card {
-    position: relative;
-    overflow: hidden;
-    background: var(--card);
-    border-radius: 22px;
-    padding: 26px 28px;
-    isolation: isolate;
-  }
-  /* The grain sits above the fill and below the text. */
-  .card::after {
-    content: "";
-    position: absolute;
-    inset: 0;
-    z-index: -1;
-    background: var(--grain);
-    opacity: .34;
-    mix-blend-mode: multiply;
-    pointer-events: none;
+    padding-left: max(var(--gutter), env(safe-area-inset-left, 0px));
+    padding-right: max(var(--gutter), env(safe-area-inset-right, 0px));
   }
   .label {
-    font: 500 11px/1 var(--mono);
-    letter-spacing: .12em;
+    font: 500 .72rem/1 var(--mono);
+    letter-spacing: .2em;
     text-transform: uppercase;
-    color: var(--soft);
-    margin-bottom: 18px;
   }
 
+  /* ---------- hero ---------- */
   .hero {
-    grid-column: span 8;
-    min-height: 470px;
+    position: relative;
+    min-height: max(640px, 100svh);
+    overflow: hidden;
+    isolation: isolate;
     display: flex;
     flex-direction: column;
-    justify-content: space-between;
-    color: #fff8ef;
-    background:
-      radial-gradient(120% 70% at 50% 118%, #ffd9a0 0%, var(--ember) 22%, var(--rose) 44%, transparent 70%),
-      radial-gradient(80% 60% at 88% 8%, #3b2a7a 0%, transparent 60%),
-      linear-gradient(180deg, #120f29 0%, #2a1f5c 46%, #6b3682 78%, #c9527c 100%);
+    color: var(--ink);
+    /* Without WebGL: the haze, without the statue. */
+    background: linear-gradient(180deg, #b9a8ee 0%, var(--paper) 30%, var(--paper) 70%, #6b56d6 92%, var(--deep) 100%);
   }
-  .hero::after { opacity: .75; mix-blend-mode: overlay; }
-  .hero::before {
-    content: "";
+  .hero > .wrap { width: 100%; }
+  #print { position: absolute; inset: 0; width: 100%; height: 100%; z-index: -2; display: block; }
+  /* The statue's box. The shader draws the image into this same rectangle, so
+     the marks inside it stay over the laptop at every size. */
+  .figure {
     position: absolute;
-    inset: 0;
+    right: 0;
+    bottom: 0;
+    height: 100%;
+    aspect-ratio: 1240 / 1522;
     z-index: -1;
-    background:
-      linear-gradient(#fff1 1px, transparent 1px) 0 0 / 100% 25%,
-      linear-gradient(90deg, #fff1 1px, transparent 1px) 0 0 / 25% 100%;
-    mask-image: linear-gradient(180deg, #000 0%, transparent 85%);
+    pointer-events: none;
+    transform: translateX(calc(var(--px, 0) * -10px));
   }
-  .hero h1 {
-    font: 400 clamp(38px, 5.4vw, 74px)/1.02 var(--serif);
-    letter-spacing: -.015em;
-    max-width: 13em;
+  .mark {
+    position: absolute;
+    width: clamp(34px, 3.2vw, 46px);
+    aspect-ratio: 1;
+    display: grid;
+    place-items: center;
+    border-radius: 50%;
+    color: var(--paper);
+    background: rgba(23, 16, 74, .42);
+    border: 1px solid rgba(247, 240, 251, .4);
+    box-shadow: 0 0 24px rgba(140, 115, 242, .55);
+    backdrop-filter: blur(3px);
+    animation: hover var(--t, 7s) ease-in-out var(--d, 0s) infinite;
   }
-  .hero h1 em { color: #ffd9a8; }
-  .hero p { max-width: 34em; margin-top: 18px; color: #fff8efd0; font-size: 16px; }
-  .brand { display: flex; align-items: baseline; gap: 14px; }
-  .brand b { font: 400 30px/1 var(--serif); letter-spacing: -.01em; }
-  .brand span { font: 500 15px/1 "Shippori Mincho", serif; opacity: .8; }
-  .brand i { font: 400 12px/1 var(--mono); font-style: normal; opacity: .65; }
-  .actions { display: flex; flex-wrap: wrap; gap: 10px; margin-top: 26px; }
-  .btn {
+  .mark svg { width: 52%; height: 52%; fill: currentColor; }
+  .mark.claude { left: 9%; top: 34%; --t: 6.5s; }
+  .mark.codex { left: 23%; top: 24%; --t: 8s; --d: -2s; }
+  .mark.gemini { left: 37%; top: 37%; --t: 7.2s; --d: -4s; }
+  @keyframes hover {
+    0%, 100% { transform: translate(0, 0) rotate(-4deg); }
+    50% { transform: translate(4px, -12px) rotate(5deg); }
+  }
+
+  header.top {
+    padding-top: calc(env(safe-area-inset-top, 0px) + 28px);
+    display: flex;
+    align-items: baseline;
+    justify-content: space-between;
+    gap: 24px;
+  }
+  .brand { display: flex; align-items: baseline; gap: 12px; text-decoration: none; }
+  .brand b { font: 400 1.9rem/1 var(--display); letter-spacing: .02em; }
+  .brand span { font: 500 .95rem/1 "Shippori Mincho", "Hiragino Mincho ProN", serif; opacity: .7; }
+  nav { display: flex; gap: clamp(18px, 3vw, 36px); color: var(--paper); }
+  nav a { font: 500 .72rem/1 var(--mono); letter-spacing: .2em; text-transform: uppercase; text-decoration: none; }
+  nav a:hover { text-decoration: underline; }
+
+  .thesis {
+    padding-top: clamp(48px, 15vh, 170px);
+    padding-bottom: 56px;
+    display: grid;
+    gap: 24px;
+    justify-items: start;
+  }
+  .thesis > * { max-width: min(28rem, 40vw); }
+  h1 {
+    font: 400 clamp(2.4rem, 3.9vw, 4.3rem)/1 var(--display);
+    letter-spacing: -.01em;
+    text-wrap: balance;
+  }
+  .thesis > h1 { max-width: min(10em, 41vw); }
+  h1 em { font-style: italic; color: var(--violet); }
+  .lede { font-size: 1.3rem; color: #3b3080; text-wrap: pretty; }
+  .actions { display: flex; flex-wrap: wrap; align-items: center; gap: 14px 26px; }
+  .install {
     display: inline-flex;
     align-items: center;
-    gap: 8px;
-    padding: 11px 18px;
-    border-radius: 999px;
-    font: 500 14px/1 var(--sans);
-    text-decoration: none;
-    background: #fff8ef;
-    color: var(--night);
-    transition: transform .15s ease;
+    gap: 14px;
+    padding: 12px 12px 12px 18px;
+    background: var(--deep);
+    color: var(--paper);
+    font: 400 .92rem/1 var(--mono);
   }
-  .btn:hover { transform: translateY(-1px); }
-  .btn.ghost {
-    background: #fff8ef1f;
-    color: #fff8ef;
-    border: 1px solid #fff8ef40;
-    font-family: var(--mono);
-    font-size: 12.5px;
-    user-select: all;
+  .install .p { color: var(--lilac); user-select: none; }
+  .install button {
+    font: 500 .66rem/1 var(--mono);
+    letter-spacing: .18em;
+    text-transform: uppercase;
+    color: var(--deep);
+    background: var(--paper);
+    border: 0;
+    padding: 7px 10px;
+    cursor: pointer;
   }
+  .install button:hover { background: var(--mist); }
+  .more { font: 500 .72rem/1 var(--mono); letter-spacing: .2em; text-transform: uppercase; }
+  .free { color: #4a3f8f; }
 
-  .term {
-    grid-column: span 4;
-    background: var(--night);
-    color: #d9d3ea;
-    font: 400 12px/1.7 var(--mono);
+  /* ---------- below ---------- */
+  .below { padding-block: clamp(72px, 11vw, 140px) 0; }
+  .below .label { color: var(--lilac); }
+  h2 {
+    margin-top: 16px;
+    font: 300 clamp(2.2rem, 4.2vw, 3.6rem)/1.02 var(--display);
+    letter-spacing: -.01em;
+    text-wrap: balance;
   }
-  .term::after { opacity: .55; mix-blend-mode: soft-light; }
-  .term .label { color: #8f88a8; }
-  .term pre { font: inherit; white-space: pre-wrap; overflow-wrap: anywhere; }
-  .term .p { color: #8f88a8; }
-  .term .ok { color: #9be3b0; }
-  .term .bad { color: #ff8f8f; }
-  .term .warn { color: #ffc27a; }
-  .term .dim { color: #8f88a8; }
+  h2 em { font-style: italic; color: var(--lilac); }
 
-  .what { grid-column: span 5; }
-  .what ol { list-style: none; padding: 0; display: grid; gap: 18px; }
-  .what li { display: grid; grid-template-columns: 34px 1fr; }
-  .what li > span { font: 400 13px/1.9 var(--mono); color: var(--rose); }
-  .what h3 { font: 400 25px/1.15 var(--serif); margin-bottom: 4px; }
-  .what p { color: var(--soft); }
-  code { font: 400 .9em var(--mono); background: var(--line); padding: 1px 5px; border-radius: 5px; }
+  .compare { margin-top: clamp(36px, 5vw, 60px); overflow-x: auto; }
+  table { width: 100%; border-collapse: collapse; min-width: 560px; }
+  th, td { text-align: left; padding: 18px 20px 18px 0; border-bottom: 1px solid var(--line); vertical-align: top; }
+  thead th { font: 500 .72rem/1 var(--mono); letter-spacing: .2em; text-transform: uppercase; color: var(--mist); padding-bottom: 16px; }
+  thead th:last-child { color: var(--paper); }
+  tbody th { font: 400 .78rem/1.5 var(--mono); color: var(--lilac); width: 26%; padding-top: 22px; }
+  tbody td { font-size: 1.25rem; line-height: 1.3; color: #b9aee0; width: 37%; }
+  tbody td:last-child { color: var(--paper); }
 
-  .versus { grid-column: span 7; }
-  .versus table { width: 100%; border-collapse: collapse; }
-  .versus th {
-    text-align: left;
-    font: 400 25px/1.15 var(--serif);
-    padding-bottom: 12px;
+  .proof {
+    margin-top: clamp(64px, 9vw, 112px);
+    display: grid;
+    grid-template-columns: minmax(0, 1.2fr) minmax(0, 1fr);
+    gap: clamp(32px, 5vw, 72px);
+    align-items: start;
   }
-  .versus th:last-child { color: #c2452f; }
-  .versus td { padding: 11px 14px 11px 0; border-top: 1px solid var(--line); vertical-align: top; }
-  .versus td:first-child { font: 400 11.5px/1.9 var(--mono); color: var(--soft); white-space: nowrap; }
-  .versus td:nth-child(2) { color: var(--soft); }
-  .versus .note { margin-top: 14px; color: var(--soft); font-size: 13px; }
-
-  .open { grid-column: span 7; display: flex; flex-direction: column; justify-content: space-between; gap: 20px; }
-  .open h2 { font: 400 clamp(28px, 3vw, 40px)/1.08 var(--serif); max-width: 16em; }
-  .open p { color: var(--soft); max-width: 40em; margin-top: 10px; }
-  .open .btn { background: var(--night); color: #fff8ef; align-self: flex-start; }
-
-  .works { grid-column: span 5; }
-  .works ul { list-style: none; padding: 0; display: flex; flex-wrap: wrap; gap: 8px; }
-  .works li {
-    padding: 8px 13px;
-    border: 1px solid var(--line);
-    border-radius: 999px;
-    font: 400 12.5px/1 var(--mono);
+  .term { min-width: 0; border: 1px solid var(--line); background: #100b36; }
+  .term .bar { display: flex; justify-content: space-between; padding: 12px 18px; border-bottom: 1px solid var(--line); color: var(--mist); }
+  .term pre {
+    margin: 0;
+    padding: 18px 18px 22px;
+    overflow-x: auto;
+    font: 400 .8rem/1.62 var(--mono);
+    color: var(--paper);
+    font-variant-numeric: tabular-nums;
   }
-  .works p { color: var(--soft); margin-top: 16px; font-size: 13px; }
+  .term .p { color: var(--lilac); }
+  .term .dim { color: #7e74ad; }
+  .term .bad { color: #ff9bb3; }
+  .term .ok { color: #a7e3c4; }
+  .side { display: grid; gap: 30px; padding-top: 4px; }
+  .side > div { display: grid; gap: 12px; }
+  .side ul { list-style: none; padding: 0; display: flex; flex-wrap: wrap; gap: 8px; }
+  .side li { font: 400 .74rem/1 var(--mono); padding: 8px 10px; border: 1px solid var(--line); }
+  .side p { color: #c9bfec; font-size: 1.12rem; }
+  .side code { color: var(--paper); }
 
   footer {
-    grid-column: 1 / -1;
+    margin-top: clamp(80px, 11vw, 140px);
+    padding-block: 26px calc(env(safe-area-inset-bottom, 0px) + 30px);
+    border-top: 1px solid var(--line);
     display: flex;
-    justify-content: space-between;
     flex-wrap: wrap;
-    gap: 8px;
-    padding: 8px 10px 14px;
-    font: 400 11.5px/1.6 var(--mono);
-    color: var(--soft);
+    justify-content: space-between;
+    gap: 14px 32px;
+    font: 400 .74rem/1.6 var(--mono);
+    color: #b9aee0;
   }
+  footer .links { display: flex; flex-wrap: wrap; gap: 8px 24px; }
+  footer i { font: 500 .9rem/1 "Shippori Mincho", "Hiragino Mincho ProN", serif; font-style: normal; color: var(--paper); }
 
-  @media (max-width: 980px) {
-    .hero, .term, .what, .versus, .open, .works { grid-column: 1 / -1; }
-    .hero { min-height: 420px; }
+  @media (max-width: 900px) {
+    .proof { grid-template-columns: minmax(0, 1fr); }
   }
-  @media (max-width: 560px) {
-    .card { padding: 22px 20px; border-radius: 18px; }
-    .versus td:first-child { white-space: normal; }
+  /* Narrow screens: the words on top, the statue below them. */
+  @media (max-width: 760px) {
+    .hero { min-height: 920px; }
+    .figure { height: 56%; right: -8%; }
+    .thesis { padding-top: 36px; }
+    .thesis > *, .thesis > h1 { max-width: 100%; }
+    nav a.optional { display: none; }
+    nav { color: var(--ink); }
+  }
+  @media (prefers-reduced-motion: reduce) {
+    .mark { animation: none; }
   }
 </style>
 </head>
 <body>
-<main class="grid">
 
-  <section class="card hero">
-    <div class="brand"><b>yoake</b><span>夜明け</span><i>daybreak</i></div>
-    <div>
-      <h1>Your agent says it&rsquo;s done. <em>Here&rsquo;s what it actually did.</em></h1>
-      <p>yoake records every tool call your AI agent makes, from outside the agent. Leave it running overnight and read what ran, what failed and what got stopped.</p>
-      <div class="actions">
-        <a class="btn" href="https://github.com/rayaan2003/yoake">GitHub &rarr;</a>
-        <span class="btn ghost">pip install yoake</span>
-      </div>
+<section class="hero" id="hero">
+  <canvas id="print" aria-hidden="true"></canvas>
+  <div class="figure" id="figure" aria-hidden="true">
+    <span class="mark claude"><svg viewBox="0 0 24 24"><path d="m4.7144 15.9555 4.7174-2.6471.079-.2307-.079-.1275h-.2307l-.7893-.0486-2.6956-.0729-2.3375-.0971-2.2646-.1214-.5707-.1215-.5343-.7042.0546-.3522.4797-.3218.686.0608 1.5179.1032 2.2767.1578 1.6514.0972 2.4468.255h.3886l.0546-.1579-.1336-.0971-.1032-.0972L6.973 9.8356l-2.55-1.6879-1.3356-.9714-.7225-.4918-.3643-.4614-.1578-1.0078.6557-.7225.8803.0607.2246.0607.8925.686 1.9064 1.4754 2.4893 1.8336.3643.3035.1457-.1032.0182-.0728-.164-.2733-1.3539-2.4467-1.445-2.4893-.6435-1.032-.17-.6194c-.0607-.255-.1032-.4674-.1032-.7285L6.287.1335 6.6997 0l.9957.1336.419.3642.6192 1.4147 1.0018 2.2282 1.5543 3.0296.4553.8985.2429.8318.091.255h.1579v-.1457l.1275-1.706.2368-2.0947.2307-2.6957.0789-.7589.3764-.9107.7468-.4918.5828.2793.4797.686-.0668.4433-.2853 1.8517-.5586 2.9021-.3643 1.9429h.2125l.2429-.2429.9835-1.3053 1.6514-2.0643.7286-.8196.85-.9046.5464-.4311h1.0321l.759 1.1293-.34 1.1657-1.0625 1.3478-.8804 1.1414-1.2628 1.7-.7893 1.36.0729.1093.1882-.0183 2.8535-.607 1.5421-.2794 1.8396-.3157.8318.3886.091.3946-.3278.8075-1.967.4857-2.3072.4614-3.4364.8136-.0425.0304.0486.0607 1.5482.1457.6618.0364h1.621l3.0175.2247.7892.522.4736.6376-.079.4857-1.2142.6193-1.6393-.3886-3.825-.9107-1.3113-.3279h-.1822v.1093l1.0929 1.0686 2.0035 1.8092 2.5075 2.3314.1275.5768-.3218.4554-.34-.0486-2.2039-1.6575-.85-.7468-1.9246-1.621h-.1275v.17l.4432.6496 2.3436 3.5214.1214 1.0807-.17.3521-.6071.2125-.6679-.1214-1.3721-1.9246L14.38 17.959l-1.1414-1.9428-.1397.079-.674 7.2552-.3156.3703-.7286.2793-.6071-.4614-.3218-.7468.3218-1.4753.3886-1.9246.3157-1.53.2853-1.9004.17-.6314-.0121-.0425-.1397.0182-1.4328 1.9672-2.1796 2.9446-1.7243 1.8456-.4128.164-.7164-.3704.0667-.6618.4008-.5889 2.386-3.0357 1.4389-1.882.929-1.0868-.0062-.1579h-.0546l-6.3385 4.1164-1.1293.1457-.4857-.4554.0608-.7467.2307-.2429 1.9064-1.3114Z"/></svg></span>
+    <span class="mark codex"><svg viewBox="0 0 24 24"><path d="M22.2819 9.8211a5.9847 5.9847 0 0 0-.5157-4.9108 6.0462 6.0462 0 0 0-6.5098-2.9A6.0651 6.0651 0 0 0 4.9807 4.1818a5.9847 5.9847 0 0 0-3.9977 2.9 6.0462 6.0462 0 0 0 .7427 7.0966 5.98 5.98 0 0 0 .511 4.9107 6.051 6.051 0 0 0 6.5146 2.9001A5.9847 5.9847 0 0 0 13.2599 24a6.0557 6.0557 0 0 0 5.7718-4.2058 5.9894 5.9894 0 0 0 3.9977-2.9001 6.0557 6.0557 0 0 0-.7475-7.0729zm-9.022 12.6081a4.4755 4.4755 0 0 1-2.8764-1.0408l.1419-.0804 4.7783-2.7582a.7948.7948 0 0 0 .3927-.6813v-6.7369l2.02 1.1686a.071.071 0 0 1 .038.052v5.5826a4.504 4.504 0 0 1-4.4945 4.4944zm-9.6607-4.1254a4.4708 4.4708 0 0 1-.5346-3.0137l.142.0852 4.783 2.7582a.7712.7712 0 0 0 .7806 0l5.8428-3.3685v2.3324a.0804.0804 0 0 1-.0332.0615L9.74 19.9502a4.4992 4.4992 0 0 1-6.1408-1.6464zM2.3408 7.8956a4.485 4.485 0 0 1 2.3655-1.9728V11.6a.7664.7664 0 0 0 .3879.6765l5.8144 3.3543-2.0201 1.1685a.0757.0757 0 0 1-.071 0l-4.8303-2.7865A4.504 4.504 0 0 1 2.3408 7.872zm16.5963 3.8558L13.1038 8.364 15.1192 7.2a.0757.0757 0 0 1 .071 0l4.8303 2.7913a4.4944 4.4944 0 0 1-.6765 8.1042v-5.6772a.79.79 0 0 0-.407-.667zm2.0107-3.0231l-.142-.0852-4.7735-2.7818a.7759.7759 0 0 0-.7854 0L9.409 9.2297V6.8974a.0662.0662 0 0 1 .0284-.0615l4.8303-2.7866a4.4992 4.4992 0 0 1 6.6802 4.66zM8.3065 12.863l-2.02-1.1638a.0804.0804 0 0 1-.038-.0567V6.0742a4.4992 4.4992 0 0 1 7.3757-3.4537l-.142.0805L8.704 5.459a.7948.7948 0 0 0-.3927.6813zm1.0976-2.3654l2.602-1.4998 2.6069 1.4998v2.9994l-2.5974 1.4997-2.6067-1.4997Z"/></svg></span>
+    <span class="mark gemini"><svg viewBox="0 0 24 24"><path d="M11.04 19.32Q12 21.51 12 24q0-2.49.93-4.68.96-2.19 2.58-3.81t3.81-2.55Q21.51 12 24 12q-2.49 0-4.68-.93a12.3 12.3 0 0 1-3.81-2.58 12.3 12.3 0 0 1-2.58-3.81Q12 2.49 12 0q0 2.49-.96 4.68-.93 2.19-2.55 3.81a12.3 12.3 0 0 1-3.81 2.58Q2.49 12 0 12q2.49 0 4.68.96 2.19.93 3.81 2.55t2.55 3.81"/></svg></span>
+  </div>
+
+  <header class="top wrap">
+    <a class="brand" href="./" aria-label="yoake home"><b>yoake</b><span>夜明け</span></a>
+    <nav>
+      <a class="optional" href="https://github.com/rayaan2003/yoake/blob/master/docs/guide.md">Guide</a>
+      <a href="https://github.com/rayaan2003/yoake">GitHub</a>
+    </nav>
+  </header>
+
+  <div class="thesis wrap">
+    <h1>Your agent says it&rsquo;s done. <em>Here&rsquo;s what it actually did.</em></h1>
+    <p class="lede">yoake checks every tool call your agent makes, keeps a log it can&rsquo;t quietly edit, and gives you the record in the morning.</p>
+    <div class="actions">
+      <div class="install"><span><span class="p">$</span> <span id="cmd">pip install yoake</span></span><button type="button" id="copy">Copy</button></div>
+      <a class="more" href="https://github.com/rayaan2003/yoake">View on GitHub &rarr;</a>
     </div>
-  </section>
+    <p class="label free">Free and open source &middot; Apache-2.0</p>
+  </div>
+</section>
 
-  <section class="card term" aria-label="Sample output of yoake digest">
-    <div class="label">the morning after</div>
+<section class="below">
+  <div class="wrap">
+    <span class="label">Quis custodiet ipsos custodes?</span>
+    <h2>Ask the agent, <em>or ask yoake.</em></h2>
+
+    <div class="compare">
+      <table>
+        <thead><tr><th scope="col"></th><th scope="col">Ask the agent</th><th scope="col">Ask yoake</th></tr></thead>
+        <tbody>
+          <tr><th scope="row">Where the answer comes from</th><td>Its own memory of the run</td><td>A log written at every tool call</td></tr>
+          <tr><th scope="row">When something failed</th><td>Can still say &ldquo;done&rdquo;</td><td>Marked failed, with the error</td></tr>
+          <tr><th scope="row">Blocked or denied calls</th><td>Often left out</td><td>Listed first, with the reason</td></tr>
+          <tr><th scope="row">When it runs away</th><td>Keeps going</td><td>Limits and a breaker stop it</td></tr>
+          <tr><th scope="row">If the record was edited</th><td>No way to tell</td><td>The hash chain shows it</td></tr>
+        </tbody>
+      </table>
+    </div>
+
+    <div class="proof">
+      <figure class="term" aria-label="Sample output of yoake digest">
+        <div class="bar"><span class="label">The morning after</span><span class="label">07:00</span></div>
 <pre><span class="p">$</span> yoake digest
 
 <span class="ok">Log integrity: hash chains intact</span>
 
 Needs your attention (3)
-<span class="dim">02:14</span>  <span class="bad">failed </span>  run_shell
-       <span class="dim">exit code 1</span>
-<span class="dim">02:31</span>  <span class="bad">blocked</span>  drop_table
-       <span class="dim">{"table": "users", "env": "prod"}</span>
-       <span class="dim">never drop tables in prod</span>
-<span class="dim">03:05</span>  <span class="bad">denied </span>  send_email
-       <span class="dim">nobody answered</span>
-
-Shadow rules would have stepped in (1)
-<span class="dim">03:40</span>  <span class="warn">would block</span>  wire_transfer
+  <span class="dim">02:14</span>  <span class="bad">failed </span>  run_shell    exit code 1
+  <span class="dim">02:31</span>  <span class="bad">blocked</span>  drop_table   never in prod
+  <span class="dim">03:05</span>  <span class="bad">denied </span>  send_email   nobody answered
 
 11 tool calls in 2 sessions
-<span class="dim">8 allowed, 1 blocked, 1 approved, 1 denied</span></pre>
-  </section>
+  <span class="dim">8 allowed, 1 blocked, 1 approved, 1 denied</span></pre>
+      </figure>
 
-  <section class="card what">
-    <div class="label">what it does</div>
-    <ol>
-      <li><span>01</span><div><h3>Checks the call</h3><p>Each tool call meets your policy before it runs: allow it, block it, or hold it until a person says yes in Slack.</p></div></li>
-      <li><span>02</span><div><h3>Writes it down</h3><p>The call and its outcome go into a hash-chained log, so an edited or missing entry shows up.</p></div></li>
-      <li><span>03</span><div><h3>Tells you in the morning</h3><p><code>yoake digest</code> puts the blocked, denied and failed calls first, then the totals.</p></div></li>
-    </ol>
-  </section>
-
-  <section class="card versus">
-    <div class="label">the difference</div>
-    <table>
-      <thead><tr><th></th><th>Ask the agent</th><th>Ask yoake</th></tr></thead>
-      <tbody>
-        <tr><td>source</td><td>Its own memory of the run</td><td>A log written at every call</td></tr>
-        <tr><td>failures</td><td>Can say &ldquo;done&rdquo; when it isn&rsquo;t</td><td>Completed or failed, as recorded</td></tr>
-        <tr><td>stopped calls</td><td>Often left out</td><td>All listed, with the reason</td></tr>
-        <tr><td>many agents</td><td>Ask each one</td><td>One report</td></tr>
-        <tr><td>after the session</td><td>Nothing left to ask</td><td>The log is still there</td></tr>
-        <tr><td>edits</td><td>No way to tell</td><td>The hash chain shows them</td></tr>
-      </tbody>
-    </table>
-    <p class="note">yoake sees the tool calls routed through it. Anything an agent does another way isn&rsquo;t in the record.</p>
-  </section>
-
-  <section class="card open">
-    <div>
-      <div class="label">open source</div>
-      <h2>Apache-2.0. No account, no telemetry, no hosted service.</h2>
-      <p>The log is a file on your disk, and it only goes to Slack or a dashboard if you point it there. Read the code, change it, run it wherever your agents run.</p>
+      <div class="side">
+        <div>
+          <span class="label">Works with</span>
+          <ul>
+            <li>Claude Code</li>
+            <li>Codex</li>
+            <li>Gemini CLI</li>
+            <li>Claude Agent SDK</li>
+            <li>OpenAI Agents SDK</li>
+            <li>LangGraph</li>
+          </ul>
+          <p>Coding agents need no code: put <code>yoake mcp-proxy</code> in front of their MCP servers.</p>
+        </div>
+        <div>
+          <span class="label">Free and open source</span>
+          <p>Apache-2.0. No account, no telemetry, no paid tier. The log is a file on your disk.</p>
+        </div>
+      </div>
     </div>
-    <a class="btn" href="https://github.com/rayaan2003/yoake">Read the source &rarr;</a>
-  </section>
 
-  <section class="card works">
-    <div class="label">works with</div>
-    <ul>
-      <li>LangGraph</li>
-      <li>OpenAI Agents SDK</li>
-      <li>Claude Agent SDK</li>
-      <li>any MCP client</li>
-      <li>plain Python functions</li>
-    </ul>
-    <p>MCP servers need no code: put the yoake proxy in front of them.</p>
-  </section>
+    <footer>
+      <span><i>夜明け</i> &nbsp;yoake: daybreak, when the night ends and you can see what happened.</span>
+      <span class="links">
+        <span>Made by <a href="https://github.com/rayaan2003">Rayaan Sheikh</a></span>
+        <a href="https://github.com/rayaan2003/yoake/blob/master/docs/guide.md">Guide</a>
+        <a href="https://github.com/rayaan2003/yoake">GitHub</a>
+      </span>
+    </footer>
+  </div>
+</section>
 
-  <footer>
-    <span>yoake (夜明け): the moment the night ends and you can see what happened.</span>
-    <span><a href="https://github.com/rayaan2003/yoake">github.com/rayaan2003/yoake</a></span>
-  </footer>
+<script>
+(() => {
+  const copy = document.getElementById("copy");
+  copy.addEventListener("click", async () => {
+    const cmd = document.getElementById("cmd");
+    try {
+      await navigator.clipboard.writeText(cmd.textContent);
+      copy.textContent = "Copied";
+    } catch {
+      const range = document.createRange();
+      range.selectNodeContents(cmd);
+      getSelection().removeAllRanges();
+      getSelection().addRange(range);
+      copy.textContent = "Selected";
+    }
+    setTimeout(() => { copy.textContent = "Copy"; }, 1600);
+  });
+})();
 
-</main>
+(() => {
+  const hero = document.getElementById("hero");
+  const figure = document.getElementById("figure");
+  const canvas = document.getElementById("print");
+  const gl = canvas.getContext("webgl", { antialias: false, alpha: false, powerPreference: "low-power" });
+  if (!gl) { canvas.remove(); return; }
+
+  const vertex = `
+    attribute vec2 a;
+    void main() { gl_Position = vec4(a, 0.0, 1.0); }`;
+
+  // A halftone print of the statue: the tone at each cell's centre sets the
+  // dot's size and the paper colour behind it. Left of the statue the image's
+  // own haze is carried on and lightened, so the words sit on pale paper.
+  const fragment = `
+    precision highp float;
+    uniform vec2 u_res;
+    uniform vec4 u_rect;
+    uniform sampler2D u_img;
+    uniform float u_loaded;
+    uniform float u_time;
+    uniform vec2 u_mouse;
+    uniform float u_hover;
+    uniform float u_cell;
+    uniform float u_dpr;
+
+    const vec3 DEEP = vec3(0.090, 0.063, 0.290);
+    const vec3 VIOLET = vec3(0.302, 0.220, 0.780);
+    const vec3 LILAC = vec3(0.549, 0.451, 0.949);
+    const vec3 PAPER = vec3(0.969, 0.941, 0.984);
+
+    float tone(vec2 c) {
+      vec2 uv = (c - u_rect.xy) / u_rect.zw;
+      float fromTop = 1.0 - c.y / u_res.y;
+      // Further from the statue, paler: purple only at the very top.
+      float away = max((u_rect.x + 0.1 * u_rect.z - c.x) / (0.16 * u_res.x), (c.y - u_rect.y - u_rect.w) / (0.12 * u_res.y));
+      float far = mix(0.8, 0.94, smoothstep(0.0, 0.25, fromTop));
+      float L = far;
+      if (u_loaded > 0.5) {
+        vec3 rgb = texture2D(u_img, vec2(clamp(uv.x, 0.004, 0.996), clamp(1.0 - uv.y, 0.004, 0.996))).rgb;
+        // Linear, not a curve: the marble's midtones sit low (face ~0.28,
+        // lit robe ~0.56) and a curve would crush them to black.
+        float img = clamp((dot(rgb, vec3(0.299, 0.587, 0.114)) - 0.12) / 0.8, 0.0, 1.0);
+        L = mix(img, far, smoothstep(0.0, 1.0, away) * 0.92);
+      }
+      // Darker toward the bottom edge, into the section below.
+      return L * mix(0.2, 1.0, smoothstep(0.0, 0.14, c.y / u_res.y));
+    }
+
+    void main() {
+      vec2 p = gl_FragCoord.xy;
+      vec2 cell = floor(p / u_cell);
+      vec2 c = (cell + 0.5) * u_cell;
+      float L = tone(c);
+
+      vec2 toC = c - u_mouse;
+      float dist2 = dot(toC, toC);
+      float r = 120.0 * u_dpr;
+      float m = exp(-dist2 / (r * r)) * u_hover;
+      L = clamp(L + m * 0.06 * sin(sqrt(dist2) / (10.0 * u_dpr) - u_time * 2.4), 0.0, 1.0);
+
+      vec2 push = dist2 > 0.0 ? normalize(toC) * m * u_cell * 0.28 : vec2(0.0);
+      float d = length(p - c - push);
+
+      // Like the print it's based on: in shadow and midtone, light dots on
+      // violet that grow with the light; in the haze, small violet dots on paper.
+      // The two looks cross-fade over a narrow band, so the edge of the haze
+      // has no hard line.
+      const float T = 0.74;
+      float rShadow = u_cell * 0.49 * sqrt(clamp(L / T, 0.0, 1.0));
+      vec3 shadow = mix(
+        mix(DEEP, VIOLET, smoothstep(0.0, 0.4, L)),
+        mix(LILAC, PAPER, smoothstep(0.35, T, L)),
+        1.0 - smoothstep(rShadow - 0.8, rShadow + 0.8, d));
+      float rHaze = u_cell * 0.5 * mix(0.55, 0.16, smoothstep(T, 1.0, L));
+      vec3 haze = mix(LILAC, PAPER, smoothstep(rHaze - 0.8, rHaze + 0.8, d));
+      gl_FragColor = vec4(mix(shadow, haze, smoothstep(T - 0.08, T + 0.08, L)), 1.0);
+    }`;
+
+  function shader(type, source) {
+    const s = gl.createShader(type);
+    gl.shaderSource(s, source);
+    gl.compileShader(s);
+    if (!gl.getShaderParameter(s, gl.COMPILE_STATUS)) throw new Error(gl.getShaderInfoLog(s));
+    return s;
+  }
+  let program;
+  try {
+    program = gl.createProgram();
+    gl.attachShader(program, shader(gl.VERTEX_SHADER, vertex));
+    gl.attachShader(program, shader(gl.FRAGMENT_SHADER, fragment));
+    gl.linkProgram(program);
+    if (!gl.getProgramParameter(program, gl.LINK_STATUS)) throw new Error(gl.getProgramInfoLog(program));
+  } catch (err) {
+    console.warn("yoake: no WebGL print,", err);
+    canvas.remove();
+    return;
+  }
+  gl.useProgram(program);
+  gl.bindBuffer(gl.ARRAY_BUFFER, gl.createBuffer());
+  // One triangle that covers the screen.
+  gl.bufferData(gl.ARRAY_BUFFER, new Float32Array([-1, -1, 3, -1, -1, 3]), gl.STATIC_DRAW);
+  const loc = gl.getAttribLocation(program, "a");
+  gl.enableVertexAttribArray(loc);
+  gl.vertexAttribPointer(loc, 2, gl.FLOAT, false, 0, 0);
+  const u = Object.fromEntries(
+    ["u_res", "u_rect", "u_img", "u_loaded", "u_time", "u_mouse", "u_hover", "u_cell", "u_dpr"]
+      .map((name) => [name, gl.getUniformLocation(program, name)])
+  );
+
+  const image = new Image();
+  image.onload = () => {
+    gl.bindTexture(gl.TEXTURE_2D, gl.createTexture());
+    gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGB, gl.RGB, gl.UNSIGNED_BYTE, image);
+    // The image isn't a power of two, so no mipmaps and no wrapping.
+    gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, gl.LINEAR);
+    gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MAG_FILTER, gl.LINEAR);
+    gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_S, gl.CLAMP_TO_EDGE);
+    gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_T, gl.CLAMP_TO_EDGE);
+    gl.uniform1i(u.u_img, 0);
+    gl.uniform1f(u.u_loaded, 1);
+    draw(performance.now());
+  };
+  image.src = "statue.jpg";
+
+  const still = matchMedia("(prefers-reduced-motion: reduce)");
+  let dpr = 1;
+  const pointer = { x: -1e4, y: -1e4, tx: -1e4, ty: -1e4, hover: 0, target: 0 };
+
+  function resize() {
+    dpr = Math.min(window.devicePixelRatio || 1, 1.75);
+    canvas.width = Math.round(canvas.clientWidth * dpr);
+    canvas.height = Math.round(canvas.clientHeight * dpr);
+    gl.viewport(0, 0, canvas.width, canvas.height);
+    const c = canvas.getBoundingClientRect();
+    const f = figure.getBoundingClientRect();
+    gl.uniform2f(u.u_res, canvas.width, canvas.height);
+    gl.uniform4f(u.u_rect, (f.left - c.left) * dpr, (c.bottom - f.bottom) * dpr, f.width * dpr, f.height * dpr);
+    gl.uniform1f(u.u_cell, (canvas.clientWidth < 760 ? 5 : 6) * dpr);
+    gl.uniform1f(u.u_dpr, dpr);
+  }
+
+  hero.addEventListener("pointermove", (e) => {
+    if (e.pointerType !== "mouse") return;
+    const r = canvas.getBoundingClientRect();
+    pointer.tx = (e.clientX - r.left) * dpr;
+    pointer.ty = (r.bottom - e.clientY) * dpr;
+    if (pointer.target === 0) { pointer.x = pointer.tx; pointer.y = pointer.ty; }
+    pointer.target = 1;
+  });
+  hero.addEventListener("pointerleave", () => { pointer.target = 0; });
+
+  function draw(t) {
+    pointer.x += (pointer.tx - pointer.x) * 0.1;
+    pointer.y += (pointer.ty - pointer.y) * 0.1;
+    pointer.hover += (pointer.target - pointer.hover) * 0.06;
+    const across = canvas.width ? pointer.x / canvas.width - 0.5 : 0;
+    hero.style.setProperty("--px", (across * 2 * pointer.hover).toFixed(3));
+    gl.uniform1f(u.u_time, t / 1000);
+    gl.uniform2f(u.u_mouse, pointer.x, pointer.y);
+    gl.uniform1f(u.u_hover, pointer.hover);
+    gl.drawArrays(gl.TRIANGLES, 0, 3);
+  }
+
+  let visible = true;
+  let frame = 0;
+  function loop(t) {
+    draw(t);
+    frame = visible && !still.matches ? requestAnimationFrame(loop) : 0;
+  }
+  function start() {
+    if (!frame) frame = requestAnimationFrame(loop);
+  }
+  new IntersectionObserver(([entry]) => {
+    visible = entry.isIntersecting && !document.hidden;
+    if (visible) start();
+  }).observe(hero);
+  document.addEventListener("visibilitychange", () => {
+    visible = !document.hidden;
+    if (visible) start();
+  });
+  window.addEventListener("resize", () => { resize(); draw(performance.now()); });
+  still.addEventListener("change", start);
+
+  resize();
+  start();
+})();
+</script>
 </body>
 </html>
