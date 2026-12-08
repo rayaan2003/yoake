@@ -153,6 +153,7 @@
     cursor: pointer;
   }
   .install button:hover { background: var(--cream); }
+  .free { color: #d9bfa9; }
   .more { font: 500 .72rem/1 var(--mono); letter-spacing: .2em; text-transform: uppercase; color: var(--cream); }
 
   /* ---------- the four watches ---------- */
@@ -271,7 +272,7 @@
     font: 400 .74rem/1.6 var(--mono);
     color: var(--muted);
   }
-  footer .links { display: flex; gap: 24px; }
+  footer .links { display: flex; flex-wrap: wrap; gap: 8px 24px; }
   footer i { font: 500 .9rem/1 "Shippori Mincho", "Hiragino Mincho ProN", serif; font-style: normal; color: var(--cream); }
 
   @media (max-width: 1000px) {
@@ -355,6 +356,7 @@
       <div class="install"><span><span class="p">$</span> <span id="cmd">pip install yoake</span></span><button type="button" id="copy">Copy</button></div>
       <a class="more" href="https://github.com/rayaan2003/yoake/blob/master/docs/guide.md">Read the guide &rarr;</a>
     </div>
+    <p class="label free">Free and open source &middot; Apache-2.0</p>
   </div>
 </section>
 
@@ -425,8 +427,8 @@ Shadow rules would have stepped in (1)
         </div>
         <div>
           <span class="label">Open source</span>
-          <h3>Apache-2.0. No account, no telemetry.</h3>
-          <p>The log is a file on your disk. It goes to Slack or a dashboard only if you point it there.</p>
+          <h3>Free, Apache-2.0. No account, no telemetry.</h3>
+          <p>No paid tier and no hosted service. The log is a file on your disk, and it goes to Slack or a dashboard only if you point it there.</p>
         </div>
       </div>
     </div>
@@ -434,6 +436,7 @@ Shadow rules would have stepped in (1)
     <footer>
       <span><i>夜明け</i> &nbsp;yoake: daybreak, when the night ends and you can see what happened.</span>
       <span class="links">
+        <span>Made by <a href="https://github.com/rayaan2003">Rayaan Sheikh</a></span>
         <a href="https://github.com/rayaan2003/yoake/blob/master/docs/guide.md">Guide</a>
         <a href="https://github.com/rayaan2003/yoake">GitHub</a>
       </span>
