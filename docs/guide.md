@@ -197,6 +197,51 @@ rules:
 A shadow rule can't change what's enforced: evaluation moves past it to the
 rules behind it.
 
+### Limits
+
+Rules look at one call. Limits look at how calls add up: how often a tool
+runs, or how much of one argument goes out, over a sliding window. They're
+for agents nobody is watching, where 300 emails in an hour or a stack of
+refunds is the failure to catch.
+
+```yaml
+limits:
+  - tool: send_email
+    max_calls: 20
+    per: 1h                  # 30m, 8h, 2d
+  - tool: refund
+    sum_arg: amount          # add up args["amount"] instead of counting calls
+    max: 500
+    per: 24h
+    action: approve          # past the cap, ask a human (default: block)
+  - tool: "*"
+    max_calls: 300
+    per: 1h                  # a backstop for a looping agent
+```
+
+```python
+from yoake import Limit, PolicyEngine
+policy = PolicyEngine(rules=[...], limits=[Limit("send_email", max=20, per=3600)])
+```
+
+Limits apply after the rules and only to calls the rules let through, so a
+blocked call uses no budget. A call over a limit is blocked, or sent for
+approval, with a reason like `limit: 20 send_email calls per 1h`, and shows
+in the audit log and the [digest](#digest) like any other block. If several
+limits are over, `block` wins. An approved call counts toward the limit,
+so each further call asks again until older ones leave the window; a
+denied call gives its share back. `shadow: true` works as it does for
+rules.
+
+With `sum_arg`, an amount that isn't a finite number (missing, `"lots"`,
+NaN) is treated as over the limit, since it can't be counted. Negative
+amounts count as positive, so an agent can't free up budget by sending one.
+
+Usage is counted in memory, per process: one agent process, or one
+`yoake mcp-proxy`, has its own counts, and a restart starts them from zero.
+They cap what yoake sees at the tool call; they can't see model token
+spend.
+
 ## Frameworks
 
 **LangGraph** — a drop-in replacement for `ToolNode`. A blocked call comes
@@ -451,6 +496,9 @@ dashboard doesn't hold up tool calls. Setup and deployment:
 [dashboard/README.md](../dashboard/README.md).
 
 ## Known limitations
+
+- Limits are counted per process and reset when it restarts, so an agent
+  that keeps crashing and restarting gets a fresh budget each time.
 
 - The dashboard has one shared login and one API key; there are no users
   or projects yet.

@@ -23,7 +23,8 @@ from yoake.approval import (
     ConsoleApprovalHandler,
 )
 from yoake.audit import AuditLogger
-from yoake.policy import Action, PolicyEngine
+from yoake.limits import Reservation, reserve
+from yoake.policy import Action, Decision, PolicyEngine
 from yoake.scanning import redact
 
 
@@ -107,6 +108,16 @@ def _evaluate(
     if decision.shadow is not None:
         record(f"would_{decision.shadow.action.value}", decision.shadow.reason)
 
+    reservation: Reservation | None = None
+    if decision.action != Action.BLOCK and policy.limits:
+        reservation = reserve(policy.limits, tool_name, args, enforce=not policy.shadow)
+        if (hit := reservation.would_exceed) is not None:
+            record(f"would_{hit.limit.action.value}", hit.reason)
+        if (hit := reservation.exceeded) is not None and (
+            _STRICTNESS[hit.limit.action] > _STRICTNESS[decision.action]
+        ):
+            decision = Decision(hit.limit.action, None, tool_name, args, hit.reason)
+
     request = None
     if decision.action == Action.APPROVE:
         request = ApprovalRequest(
@@ -123,6 +134,8 @@ def _evaluate(
             return False, decision.reason
         if decision.action == Action.APPROVE:
             if answer is None or not answer.approved:
+                if reservation is not None:
+                    reservation.release()
                 record("denied", decision.reason, answer.approver if answer else "")
                 return False, f"approval denied ({decision.reason})"
             record("approved", decision.reason, answer.approver)
@@ -132,6 +145,8 @@ def _evaluate(
 
     return request, settle
 
+
+_STRICTNESS = {Action.ALLOW: 0, Action.APPROVE: 1, Action.BLOCK: 2}
 
 _MAX_ERROR_LENGTH = 1000
 

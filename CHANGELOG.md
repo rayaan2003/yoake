@@ -7,6 +7,16 @@ follows [Keep a Changelog](https://keepachangelog.com/).
 
 ### Added
 
+- **Limits** cap how often a tool runs (`max_calls: 20, per: 1h`) or how
+  much of one argument adds up (`sum_arg: amount, max: 500, per: 24h`)
+  over a sliding window, under `limits:` in a YAML policy or
+  `PolicyEngine(limits=[Limit(...)])`. They apply after the rules, to calls
+  the rules let through; a call over a limit is blocked, or sent for
+  approval with `action: approve`, and is audited like any other block, so
+  the digest shows it. An amount that isn't a finite number counts as over
+  the limit and negative amounts count as positive. `shadow: true` works as
+  for rules. Counts are kept in memory per process and reset on restart.
+  Limits count tool calls, not model token spend.
 - **`yoake digest --slack-channel CHANNEL`** posts the digest to Slack
   instead of printing it, with the bot token in `$SLACK_BOT_TOKEN` (the
   `slack` extra, same bot as approvals). It shows up to 10 blocked, denied
@@ -16,6 +26,10 @@ follows [Keep a Changelog](https://keepachangelog.com/).
   reason containing `<!channel>` can't ping the channel. Run it from cron
   for a morning digest. `yoake.digest_render.render_slack()` returns the
   message for posting it yourself.
+
+### Changed
+
+- `yoake digest --since` rejects a zero or negative duration.
 
 ## [0.3.0] - 2026-12-07
 

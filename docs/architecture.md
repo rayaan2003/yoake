@@ -18,6 +18,7 @@ integrations/<framework>.py         mcp_proxy.py (yoake mcp-proxy)
         ▼
 guard.evaluate_and_record()         the one enforcement core
         ├─ PolicyEngine.evaluate()  → Decision (+ shadow decision)
+        ├─ limits.reserve()         unless blocked: over a limit → block/approve
         ├─ ApprovalHandler          only if the decision is APPROVE
         └─ AuditLogger.record()     every decision, including would_*
         │
@@ -37,6 +38,7 @@ dashboard/  Next.js + Postgres: audit log, approval queue, policy editor
 | Module | Owns |
 |---|---|
 | `policy.py` | `Rule`, `PolicyEngine`, `Decision`, condition helpers |
+| `limits.py` | `Limit`: call counts or summed args over a sliding window |
 | `config.py` | YAML → `PolicyEngine`, condition-type registry |
 | `guard.py` | `evaluate_and_record()`, `guard()` / `guard_tools()` for plain callables and LangChain tools |
 | `audit.py` | `AuditEvent`, `AuditLogger`, JSONL sink |
@@ -65,6 +67,19 @@ dashboard/  Next.js + Postgres: audit log, approval queue, policy editor
   entry in `config._CONDITION_BUILDERS` so YAML can use it.
 
 ## Design decisions
+
+**Limits count what yoake can see.** yoake sits at the tool call, not the
+model call, and the MCP proxy never sees a model at all, so a limit caps
+calls or an argument's total (money moved, emails sent), not token spend.
+Counting token cost would take a hook per framework and still couldn't
+cover the proxy. Limits are checked after the rules and only for calls the
+rules let through, so they can tighten a decision but never loosen one. A
+call takes its share of every limit it matches in one locked step, so
+parallel calls can't all fit under a cap with room for one, and gives it
+back if an approval is denied. Counts live in memory, per process: shared
+counts would need the dashboard or a shared file in the request path,
+which "evaluation is local" rules out. Rebuilding them from the audit log
+at startup would close the restart gap, but only for a local log.
 
 **Evaluation is local.** Policy runs in-process with no network hop, so a
 decision costs microseconds and keeps working when the dashboard is down.
