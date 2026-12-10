@@ -76,10 +76,11 @@ pipx install yoake    # somewhere that stays put: the hooks run from it
 yoake install claude-code
 ```
 
-Then write a policy in `~/.yoake/policy.yaml` (until there is one, calls
-are recorded and nothing is blocked); the
+It starts you on a policy in `~/.yoake/policy.yaml` that blocks
+force-pushes to main and `rm -rf ~`, and watches (logs, without blocking
+yet) secrets files, `curl | sh` and deploys. Edit it to suit; the
 [guide](https://github.com/rayaan2003/yoake/blob/master/docs/guide.md#claude-code)
-has an example.
+explains the rules.
 
 For a Python agent, `pip install yoake` into its environment and wrap
 a tool:

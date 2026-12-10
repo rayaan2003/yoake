@@ -293,6 +293,13 @@ every tool. Its rules:
   `approved` when PostToolUse arrives, `denied` at SessionEnd if it never
   did. The limit usage an asked call took isn't given back if it's denied.
 
+**The starter policy enforces only what nobody means to do.** A
+first-session block of something legitimate (reading `.env.example`,
+a planned deploy) gets yoake uninstalled, so only force-pushing
+main/master and `rm -r` on `/` or home are enforced; the rest start in
+shadow mode, where they still show up in the digest. The breaker is left
+out: every failed Bash command counts toward it, red test runs included.
+
 **Scanning is regex, not ML.** No model download or spaCy dependency, fast
 enough to run on every call. It catches the common, costly leaks and has a
 known false-negative rate; it isn't a DLP classifier.
