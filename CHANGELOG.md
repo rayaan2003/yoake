@@ -91,12 +91,13 @@ follows [Keep a Changelog](https://keepachangelog.com/).
   Bash command's exit code, then its output) under its call, up to four
   lines, instead of starting the second line at the margin. The HTML
   digest keeps the line breaks.
-- The website below the hero is cut down to one contrast: the agent's
-  last message ("Done. All tests pass, and the fix is on main.") beside
-  the digest yoake printed that morning, which leads with the new summary;
-  then one line with the three ways in (Claude Code, any MCP client,
-  Python) and their commands. On phones the statue sits below the words
-  instead of behind them.
+- The website below the hero tells one night three ways: what the agent
+  says ("Done. All tests pass, and the fix is on main."), what yoake saw
+  (the night's tool calls on a timeline, with the failed `pytest`, the
+  blocked force-push, the merge that never ran and a watched `cat .env`),
+  and what you read at 07:00 (the digest, leading with its summary). Then
+  one line with the three ways in and their commands. On phones the statue
+  sits below the words instead of behind them.
 - The README and website lead with `yoake install claude-code` (installed
   with pipx, since the hooks run from wherever yoake is installed), and
   their sample digests now come from a Claude Code session run through the
