@@ -15,13 +15,16 @@ class FakeSlackClient:
         self.reaction_sequence = reaction_sequence
         self.poll_count = 0
         self.posted: dict[str, Any] | None = None
+        self.read_from: set[str] = set()
 
     def chat_postMessage(self, channel: str, text: str) -> dict[str, Any]:
         self.posted = {"channel": channel, "text": text}
-        return {"ts": "123.456"}
+        # Like Slack: the channel's id, whatever name it was posted with.
+        return {"ok": True, "channel": "C0123ABC", "ts": "123.456"}
 
     def reactions_get(self, channel: str, timestamp: str, full: bool = False) -> dict[str, Any]:
         assert full, "without full=True Slack may truncate each reaction's users"
+        self.read_from.add(channel)
         index = min(self.poll_count, len(self.reaction_sequence) - 1)
         reactions = self.reaction_sequence[index]
         self.poll_count += 1
@@ -142,3 +145,12 @@ def test_redact_args_masks_pii_in_the_posted_message():
     assert client.posted is not None
     assert "a.b@example.com" not in client.posted["text"]
     assert "[REDACTED:email]" in client.posted["text"]
+
+
+def test_reactions_are_read_from_the_channel_id_slack_returns():
+    """reactions.get wants an id, though the message may be posted by name."""
+    client = FakeSlackClient([{"white_check_mark": ["U024BE7LH"]}])
+    _handler(client).request_approval(_request())
+
+    assert client.posted is not None and client.posted["channel"] == "#approvals"
+    assert client.read_from == {"C0123ABC"}

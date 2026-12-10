@@ -45,7 +45,7 @@ dashboard/  Next.js + Postgres: audit log, approval queue, policy editor
 | `policy.py` | `Rule`, `PolicyEngine`, `Decision`, condition helpers |
 | `limits.py` | `Limit`: call counts or summed args over a sliding window |
 | `stop.py` | the stop file behind `yoake stop` / `resume` |
-| `breaker.py` | `Breaker`: writes the stop file after too many blocked, denied or failed calls |
+| `breaker.py` | `Breaker`: writes the stop file after too many blocked or denied calls |
 | `config.py` | YAML → `PolicyEngine`, condition-type registry |
 | `guard.py` | `evaluate_and_record()`, `guard()` / `guard_tools()` for plain callables and LangChain tools |
 | `audit.py` | `AuditEvent`, `AuditLogger`, JSONL sink |
@@ -85,8 +85,8 @@ It's checked before the rules and in shadow mode, since a person asked for
 it, and a stop file that exists but can't be read still stops. The breaker
 trips by writing the same file rather than holding state of its own, so a
 tripped breaker stops every agent, persists, and is cleared the same way.
-It watches audit events (`AuditLogger.watch`) because a call failing is
-reported only to the audit log, after the decision.
+It watches audit events (`AuditLogger.watch`), where every blocked and
+denied decision is recorded, whichever integration made it.
 
 **Limits count what yoake can see.** yoake sits at the tool call, not the
 model call, and the MCP proxy never sees a model at all, so a limit caps
@@ -306,7 +306,14 @@ first-session block of something legitimate (reading `.env.example`,
 a planned deploy) gets yoake uninstalled, so only force-pushing
 main/master and `rm -r` on `/` or home are enforced; the rest start in
 shadow mode, where they still show up in the digest. The breaker is left
-out: every failed Bash command counts toward it, red test runs included.
+commented out, since it stops every agent on the machine.
+
+**The breaker counts refusals, not failures.** It trips on blocked calls
+and denied or timed-out approvals: an agent repeatedly trying what the
+policy or its reviewers refuse. A tool that ran and failed doesn't count;
+agents fail and retry while debugging, and nothing at the tool-call
+boundary tells that apart from being stuck. The digest makes no
+suggestion about repeated failures for the same reason.
 
 **Scanning is regex, not ML.** No model download or spaCy dependency, fast
 enough to run on every call. It catches the common, costly leaks and has a

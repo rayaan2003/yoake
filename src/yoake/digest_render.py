@@ -25,7 +25,6 @@ _SLACK_DETAIL_LENGTH = 500
 _SLACK_NAME_LENGTH = 100
 _MAX_TIPS = 3
 _TEXT_WIDTH = 88
-_TIP_COMMAND_LENGTH = 60
 
 _LABELS = {
     "blocked": "blocked",
@@ -201,15 +200,12 @@ def _calls(digest: Digest) -> str:
 
 def _tips(digest: Digest) -> list[str]:
     """Suggestions from what's in the log, most pressing first."""
-    tips = [
-        f"{_call(loop.tool_name, loop.args)} failed {loop.failures} times in session "
-        f"{loop.session_id[:8]}: a `breaker:` in the policy stops a loop like this"
-        for loop in digest.loops
-    ]
+    tips = []
     if digest.unanswered:
+        were = "was" if digest.unanswered == 1 else "were"
         tips.append(
-            f"{_count(digest.unanswered, 'approval')} got no answer: for runs nobody "
-            "watches, use `--approval slack`"
+            f"{_count(digest.unanswered, 'approval')} timed out with no answer and {were} "
+            "refused: check a listed reviewer is watching, or allow longer"
         )
     for reason, n in Counter(i.reason for i in digest.shadow).most_common():
         which = f" ({reason})" if reason else ""
@@ -223,15 +219,6 @@ def _tips(digest: Digest) -> list[str]:
             "run `yoake install claude-code` for a starter one"
         )
     return tips[:_MAX_TIPS]
-
-
-def _call(tool_name: str, args: dict[str, Any]) -> str:
-    command = args.get("command")
-    if not isinstance(command, str):
-        return f"`{tool_name}`"
-    # A backtick in the command would end the code span early.
-    command = _cut(command, _TIP_COMMAND_LENGTH).replace("`", "'")
-    return f"{tool_name} `{command}`"
 
 
 def _slack_incidents(incidents: list[Incident]) -> list[dict[str, Any]]:

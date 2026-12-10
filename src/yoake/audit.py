@@ -76,7 +76,7 @@ class AuditLogger:
     can tell if any were edited, removed or reordered.
 
     `watch(fn)` calls fn with every event after it's recorded; the breaker
-    uses it to see failed calls, which only the audit log hears about.
+    uses it to count blocked and denied calls wherever they're decided.
 
     chain: carry on a chain another logger started (its `chain_tip`),
     rather than starting a new one.

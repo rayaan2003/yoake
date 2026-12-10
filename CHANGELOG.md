@@ -5,8 +5,18 @@ follows [Keep a Changelog](https://keepachangelog.com/).
 
 ## [Unreleased]
 
+## [0.3.0] - 2026-12-10
+
 ### Added
 
+- **A runnable Slack approval example**,
+  [examples/slack_approval.py](examples/slack_approval.py): a stand-in
+  email tool that waits for named Slack reviewers, showing an approval, a
+  rejection and a timeout and what the audit log records for each. It runs
+  in CI against a stand-in for Slack, along with checks that a reaction
+  from someone not on the approver list can't authorize a call, that a
+  rejected or expired call never reaches the tool, and that the log keeps
+  the approval and the tool's outcome as separate entries.
 - **`yoake install claude-code`** puts every tool call Claude Code makes
   through yoake: Bash, file reads and edits, web fetches and MCP tools,
   which the MCP proxy can't see. It adds PreToolUse, PostToolUse,
@@ -38,9 +48,10 @@ follows [Keep a Changelog](https://keepachangelog.com/).
 - **The digest opens with a summary**: a Calls line (totals, and what
   shadow rules would have stopped), a Status line (running or stopped by
   `yoake stop` or the breaker, and whether the log is intact) and up to
-  three suggestions worked out from the log: a call that failed three or
-  more times in one session, unanswered approvals, shadow rules that would
-  have stepped in, and a log where no rule matched anything. The same
+  three suggestions worked out from the log: approvals that timed out with
+  no answer, shadow rules that would have stepped in, and a log where no
+  rule matched anything. Failed calls get no suggestion, since agents fail
+  and retry while debugging. The same
   summary leads the Slack message and the HTML page. It replaces the
   separate "Log integrity" line. Cost isn't in it: yoake sees tool calls,
   not model usage.
@@ -57,10 +68,14 @@ follows [Keep a Changelog](https://keepachangelog.com/).
   stop at once and stay stopped through restarts. A stop file that exists
   but can't be read still stops.
 - **Breaker.** `breaker: {trip_after: 5, within: 10m}` in a policy (or
-  `PolicyEngine(breaker=Breaker(...))`) stops everything, by writing the
-  stop file, after that many blocked, denied or failed calls in the
-  window. It stays stopped until `yoake resume`. Off unless set, and off in
-  shadow mode.
+  `PolicyEngine(breaker=Breaker(...))`) stops every tool call yoake guards
+  on the machine, by writing the stop file, after that many blocked or
+  denied calls in the window: an agent repeatedly trying what the policy
+  or its reviewers refuse. It stays stopped until `yoake resume`. Off
+  unless set, and off in shadow mode. **Behavior change from the
+  unreleased version on `master`:** calls that ran and failed no longer
+  count, so a test-fix-retry loop can't trip it. It doesn't detect whether
+  work is stuck or finished.
 
 - **Limits** cap how often a tool runs (`max_calls: 20, per: 1h`) or how
   much of one argument adds up (`sum_arg: amount, max: 500, per: 24h`)
@@ -81,49 +96,6 @@ follows [Keep a Changelog](https://keepachangelog.com/).
   reason containing `<!channel>` can't ping the channel. Run it from cron
   for a morning digest. `yoake.digest_render.render_slack()` returns the
   message for posting it yourself.
-
-### Changed
-
-- `yoake digest --since` rejects a zero or negative duration.
-- The digest shows a denied or failed call's args from its `asked` event
-  when the decision itself was logged without them.
-- The terminal digest keeps every line of a multi-line error (a failed
-  Bash command's exit code, then its output) under its call, up to four
-  lines, instead of starting the second line at the margin. The HTML
-  digest keeps the line breaks.
-- The website below the hero tells one night three ways: what the agent
-  says ("Done. All tests pass, and the fix is on main."), what yoake saw
-  (the night's tool calls on a timeline, with the failed `pytest`, the
-  blocked force-push, the merge that never ran and a watched `cat .env`),
-  and what you read at 07:00 (the digest, leading with its summary). Then
-  one line with the three ways in and their commands. On phones the statue
-  sits below the words instead of behind them.
-- The README and website lead with `yoake install claude-code` (installed
-  with pipx, since the hooks run from wherever yoake is installed), and
-  their sample digests now come from a Claude Code session run through the
-  hooks.
-- The website is redesigned: a Roman statue working at a laptop, printed
-  in purple halftone by a WebGL shader that ripples under the cursor, with
-  the Claude, OpenAI and Gemini marks floating over the laptop; then one
-  comparison table (ask the agent vs ask yoake), a sample digest and what
-  it works with. Without WebGL the hero falls back to a plain gradient, and
-  reduced motion gets a still frame.
-
-## [0.3.0] - 2026-12-07
-
-### Changed
-
-- The README is cut down to the pitch and a quick start; the reference
-  material moved to [docs/guide.md](docs/guide.md).
-- **Renamed to yoake.** The PyPI package and the import are both `yoake`
-  (was `bastionguard` / `bastion`), the command is `yoake`, the default
-  paths are `~/.yoake/` and `yoake_audit.jsonl`, and the environment
-  variables start with `YOAKE_`. Nothing reads the old names: reinstall as
-  `yoake`, update imports, and move `~/.bastion/` to `~/.yoake/`. The
-  dashboard's session cookie is renamed too, so sign in again.
-
-### Added
-
 - **Project website** at https://rayaan2003.github.io/yoake/, a static page
   in `site/` deployed to GitHub Pages on every change to it.
 - **`yoake digest [FILE]`** reports what the agents behind an audit log
@@ -160,6 +132,46 @@ follows [Keep a Changelog](https://keepachangelog.com/).
   stored without chain fields, as before.
 - `yoake.scanning.redact_value()`: `redact()` applied throughout a
   JSON-like value. The audit log's arg redaction now uses it.
+
+### Changed
+
+- `SlackApprovalHandler` reads reactions from the channel id Slack returns
+  when it posts the request, so a channel name such as `#approvals` works
+  as well as an id.
+- `yoake digest --since` rejects a zero or negative duration.
+- The digest shows a denied or failed call's args from its `asked` event
+  when the decision itself was logged without them.
+- The terminal digest keeps every line of a multi-line error (a failed
+  Bash command's exit code, then its output) under its call, up to four
+  lines, instead of starting the second line at the margin. The HTML
+  digest keeps the line breaks.
+- The website below the hero tells one night three ways: what the agent
+  says ("Done. All tests pass, and the fix is on main."), what yoake saw
+  (the night's tool calls on a timeline, with the failed `pytest`, the
+  blocked force-push, the merge that never ran and a watched `cat .env`),
+  and what you read at 07:00 (the digest, leading with its summary). Then
+  one line with the three ways in and their commands. On phones the statue
+  sits below the words instead of behind them.
+- The README leads with one job: requiring approval from selected Slack
+  users before a Python agent runs a tool, and recording the decision and
+  outcome. It covers Slack setup (bot scopes, channel and member ids), what
+  the log records, how waiting, timeouts and failures behave, and other
+  tools for nearby jobs. The website leads with `yoake install
+  claude-code`.
+- The website is redesigned: a Roman statue working at a laptop, printed
+  in purple halftone by a WebGL shader that ripples under the cursor, with
+  the Claude, OpenAI and Gemini marks floating over the laptop; then one
+  comparison table (ask the agent vs ask yoake), a sample digest and what
+  it works with. Without WebGL the hero falls back to a plain gradient, and
+  reduced motion gets a still frame.
+- The README is cut down to the pitch and a quick start; the reference
+  material moved to [docs/guide.md](docs/guide.md).
+- **Renamed to yoake.** The PyPI package and the import are both `yoake`
+  (was `bastionguard` / `bastion`), the command is `yoake`, the default
+  paths are `~/.yoake/` and `yoake_audit.jsonl`, and the environment
+  variables start with `YOAKE_`. Nothing reads the old names: reinstall as
+  `yoake`, update imports, and move `~/.bastion/` to `~/.yoake/`. The
+  dashboard's session cookie is renamed too, so sign in again.
 
 ## [0.2.0] - 2026-11-06
 

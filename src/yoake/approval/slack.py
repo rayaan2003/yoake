@@ -87,10 +87,13 @@ class SlackApprovalHandler(ApprovalHandler):
             text += f"\nOnly {reviewers} can decide."
         response = self.client.chat_postMessage(channel=self.channel, text=text)
         message_ts = response["ts"]
+        # chat.postMessage takes a channel name, but reactions.get wants the
+        # id; the response carries it.
+        channel_id = response.get("channel") or self.channel
 
         deadline = time.monotonic() + self.timeout
         while time.monotonic() < deadline:
-            reactions = self._reactions(message_ts)
+            reactions = self._reactions(channel_id, message_ts)
             # Deny wins if both are present: one reviewer objecting is enough.
             if denier := self._first_reviewer(reactions.get(self.deny_emoji, [])):
                 return ApprovalDecision(approved=False, approver=f"slack:{denier}")
@@ -104,10 +107,10 @@ class SlackApprovalHandler(ApprovalHandler):
     def _first_reviewer(self, users: list[str]) -> str | None:
         return next((u for u in users if self.approvers is None or u in self.approvers), None)
 
-    def _reactions(self, message_ts: str) -> dict[str, list[str]]:
+    def _reactions(self, channel_id: str, message_ts: str) -> dict[str, list[str]]:
         """Reaction name -> ids of the users who reacted with it."""
         # full=True: without it Slack may truncate each reaction's user list,
         # which could hide the one allowed reviewer among other reactions.
-        result = self.client.reactions_get(channel=self.channel, timestamp=message_ts, full=True)
+        result = self.client.reactions_get(channel=channel_id, timestamp=message_ts, full=True)
         message: dict[str, Any] = result.get("message", {})
         return {r["name"]: list(r.get("users", [])) for r in message.get("reactions", [])}

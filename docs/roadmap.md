@@ -1,14 +1,15 @@
 # Roadmap
 
-What's next, in priority order. Shipped work moves to
-[CHANGELOG.md](../CHANGELOG.md); the reasoning behind existing design is in
-[architecture.md](architecture.md).
+Shipped work is in [CHANGELOG.md](../CHANGELOG.md); the reasoning behind
+existing design is in [architecture.md](architecture.md).
 
-yoake is aimed at agents that run unattended: a record of what they did
-that doesn't depend on the agent's own account, and limits that stop a run
-going wrong while nobody is watching.
+**After 0.3.0 the scope is settled.** The main job is requiring approval
+from selected Slack users before a Python agent runs a tool, and recording
+the decision and outcome. Changes follow demonstrated use and bug reports;
+a feature request isn't a commitment. Everything below is an idea that real
+use could make worth doing, not a plan.
 
-## Next
+## Ideas
 
 1. **"Says done, but isn't"** — compare what the agent says at the end of
    a Claude Code session (the Stop hook's `last_assistant_message`) with
@@ -21,7 +22,7 @@ going wrong while nobody is watching.
 3. **OpenClaw plugin** — a TypeScript plugin on its `before_tool_call`
    hook, so always-on agents get yoake with one install.
 
-## Later
+## Further out
 
 1. **More coding agents** — Codex CLI and Gemini CLI through their hooks,
    the way Claude Code works; a Claude Code plugin as another way to

@@ -359,20 +359,26 @@ A stop file created any other way (`touch ~/.yoake/STOP`) stops too.
 
 ### Breaker
 
-A breaker stops everything by itself when calls start going wrong:
+A breaker stops everything by itself when an agent keeps trying what
+the policy or its reviewers refuse:
 
 ```yaml
 breaker:
-  trip_after: 5      # blocked, denied or failed calls...
+  trip_after: 5      # blocked or denied calls...
   within: 10m        # ...in this window
 ```
 
-It counts blocked calls (by rules or limits), denied approvals and calls
-that failed after running, across every agent in the process that uses
-the policy. When it trips it writes the same stop file with a reason like
-`breaker: 5 blocked, denied or failed calls in 10m`, so every agent on the
-machine stops and stays stopped, through restarts, until `yoake resume`.
-It's off unless the policy sets it, and off in shadow mode.
+It counts calls blocked by rules or limits and approvals that were denied
+or timed out, across every agent in the process that uses the policy.
+Calls that ran and failed don't count: failing and retrying is how an
+agent debugs, and the breaker can't tell that from being stuck. It says
+nothing about whether work is stuck or finished.
+
+When it trips it writes the same stop file as `yoake stop`, with a reason
+like `breaker: 5 blocked or denied calls in 10m`, so every agent on the
+machine using yoake stops and stays stopped, through restarts, until
+`yoake resume`. It's off unless the policy sets it, and off in shadow
+mode.
 
 ## Frameworks
 
@@ -434,12 +440,18 @@ from yoake.approval.slack import SlackApprovalHandler
 # anyone in the channel.
 approvals = SlackApprovalHandler(
     token="xoxb-...",
-    channel="#agent-approvals",
+    channel="C0123ABC",
     approvers=["U024BE7LH", "U0G9QF9C6"],
     timeout=300,
 )
 guarded = guard(refund, policy=policy, approval_handler=approvals)
 ```
+
+The call waits in your process, checking for a reaction every
+`poll_interval` seconds (5) until `timeout` (300), so the process has to
+keep running until someone answers; there's no pause-and-resume. Setting
+up the bot and finding channel and member ids is in the
+[README](../README.md#set-up-slack), along with a runnable example.
 
 The [dashboard](#dashboard) provides an approval queue as well
 (`DashboardApprovalHandler`). It records where a decision was made, not
@@ -543,9 +555,7 @@ yoake digest: Dec 09 21:00 to Dec 10 21:00
 
 Calls   13 in 2 sessions · 3 failed · 1 blocked · 1 denied · 1 would have been stopped
 Status  running · log: hash chains intact (26 events, 2 chains)
-Try     - Bash `pytest -q` failed 3 times in session a41c: a `breaker:` in the policy
-          stops a loop like this
-        - A watching rule would have stopped 1 call (touches a secrets file from the
+Try     - A watching rule would have stopped 1 call (touches a secrets file from the
           shell): delete its `shadow: true` to enforce it, or narrow it if they were
           fine
 
@@ -576,10 +586,10 @@ The first lines are the summary:
   the log's hash chains are intact. That's the file-only check from
   `yoake verify-audit`; run that command for the details of any problem.
 - **Try**: up to three suggestions, worked out from the log by fixed rules:
-  the same call failing three or more times in one session (an agent
-  retrying instead of changing course), approvals nobody answered, shadow
-  rules that would have stopped calls, and a log where no rule matched
-  anything, so yoake only recorded. There's no line when none apply.
+  approvals that timed out with no answer, shadow rules that would have
+  stopped calls, and a log where no rule matched anything, so yoake only
+  recorded. There's no line when none apply. Failed calls get no
+  suggestion: an agent that fails and then retries is usually debugging.
 
 The most-used tools and a line per session follow the totals. `--since 8h`
 (or `30m`, `2d`) changes the window, and `--html report.html` writes the
