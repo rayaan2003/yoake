@@ -12,6 +12,7 @@ from yoake.audit_chain import ChainReport
 from yoake.digest import Digest, Incident, SessionSummary
 
 _MAX_ARGS_LENGTH = 100
+_MAX_DETAIL_LINES = 4
 _TOP_TOOLS = 10
 _SLACK_INCIDENTS = 10
 # Raw characters, before escaping. Slack rejects a block over 3000 and `&`
@@ -240,8 +241,13 @@ def _incident_lines(incidents: list[Incident]) -> list[str]:
         label = _LABELS.get(i.action, i.action)
         line = f"  {_when(i.timestamp)}  {label:<11}  {i.tool_name}  {_args(i.args)}"
         lines.append(line.rstrip())
-        if detail := _detail(i):
-            lines.append(f"{'':16}{detail}")
+        # Errors run to several lines (a Bash failure is its exit code, then
+        # the output); keep each one under the call it belongs to.
+        detail = _detail(i).splitlines()
+        for text in detail[:_MAX_DETAIL_LINES]:
+            lines.append(f"{'':16}{text}".rstrip())
+        if len(detail) > _MAX_DETAIL_LINES:
+            lines.append(f"{'':16}…")
     return lines
 
 
@@ -254,7 +260,7 @@ def _incident_table(incidents: list[Incident]) -> str:
         f"{escape(_LABELS.get(i.action, i.action))}</span></td>"
         f"<td><code>{escape(i.tool_name)}</code> "
         f"<code class=muted>{escape(_args(i.args))}</code>"
-        f"<br><span class=muted>{escape(_detail(i))}</span></td></tr>"
+        f"<br><span class='muted detail'>{escape(_detail(i))}</span></td></tr>"
         for i in incidents
     )
     return f"<table>{rows}</table>"
@@ -277,6 +283,7 @@ _PAGE = """<!doctype html>
   td:first-child {{ white-space: nowrap; color: var(--muted); }}
   code {{ font-size: 0.9em; overflow-wrap: anywhere; }}
   .muted {{ color: var(--muted); }}
+  .detail {{ white-space: pre-line; }}
   .integrity {{ padding: 0.5rem 0.75rem; border-radius: 6px; border: 1px solid var(--line); }}
   .integrity.ok {{ border-color: #16a34a; }}
   .integrity.bad {{ border-color: #dc2626; font-weight: 600; }}

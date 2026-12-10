@@ -144,6 +144,7 @@
     font: 400 .92rem/1 var(--mono);
   }
   .install .p { color: var(--lilac); user-select: none; }
+  #cmd { display: grid; gap: 9px; }
   .install button {
     font: 500 .66rem/1 var(--mono);
     letter-spacing: .18em;
@@ -259,7 +260,7 @@
     <h1>Your agent says it&rsquo;s done. <em>Here&rsquo;s what it actually did.</em></h1>
     <p class="lede">yoake checks every tool call your agent makes, keeps a log it can&rsquo;t quietly edit, and gives you the record in the morning.</p>
     <div class="actions">
-      <div class="install"><span><span class="p">$</span> <span id="cmd">pip install yoake</span></span><button type="button" id="copy">Copy</button></div>
+      <div class="install"><span id="cmd"><span><span class="p">$</span> <span class="c">pipx install yoake</span></span><span><span class="p">$</span> <span class="c">yoake install claude-code</span></span></span><button type="button" id="copy">Copy</button></div>
       <a class="more" href="https://github.com/rayaan2003/yoake">View on GitHub &rarr;</a>
     </div>
     <p class="label free">Free and open source &middot; Apache-2.0</p>
@@ -292,12 +293,15 @@
 <span class="ok">Log integrity: hash chains intact</span>
 
 Needs your attention (3)
-  <span class="dim">02:14</span>  <span class="bad">failed </span>  run_shell    exit code 1
-  <span class="dim">02:31</span>  <span class="bad">blocked</span>  drop_table   never in prod
-  <span class="dim">03:05</span>  <span class="bad">denied </span>  send_email   nobody answered
+  <span class="dim">02:14</span>  <span class="bad">failed </span>  Bash  pytest -q
+                exit code 1, 2 tests failed
+  <span class="dim">02:31</span>  <span class="bad">blocked</span>  Bash  git push --force
+                no force-pushing
+  <span class="dim">03:05</span>  <span class="bad">denied </span>  mcp__github__merge_pr
+                merges need a person
 
-11 tool calls in 2 sessions
-  <span class="dim">8 allowed, 1 blocked, 1 approved, 1 denied</span></pre>
+10 tool calls in 2 sessions
+  <span class="dim">8 allowed, 1 blocked, 1 denied, 1 failed</span></pre>
       </figure>
 
       <div class="side">
@@ -337,7 +341,8 @@ Needs your attention (3)
   copy.addEventListener("click", async () => {
     const cmd = document.getElementById("cmd");
     try {
-      await navigator.clipboard.writeText(cmd.textContent);
+      const lines = [...cmd.querySelectorAll(".c")].map((line) => line.textContent);
+      await navigator.clipboard.writeText(lines.join("\n"));
       copy.textContent = "Copied";
     } catch {
       const range = document.createRange();

@@ -105,10 +105,11 @@ def _handle(
         error = (event.get("error") or "failed") if hook == "PostToolUseFailure" else None
         record_outcome(audit, tool_name, call_id, error)
     elif hook == "SessionEnd":
+        # Said no to in the prompt, or refused by Claude Code where it can't
+        # prompt (`claude -p`): either way, denied in Claude Code.
         for call_id, asked in state.asked.items():
-            reason = f"{asked['reason']} (asked in Claude Code; it didn't run)"
             audit.record(
-                asked["tool"], {}, "denied", reason, call_id=call_id, approver=_APPROVER
+                asked["tool"], {}, "denied", asked["reason"], call_id=call_id, approver=_APPROVER
             )
         state.asked.clear()
     return {}
