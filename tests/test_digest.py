@@ -155,6 +155,21 @@ def test_text_puts_integrity_and_attention_before_the_totals():
     )
 
 
+def test_text_keeps_a_long_error_under_its_call():
+    error = "Exit code 1\n2 failed, 41 passed\nline 3\nline 4\nline 5"
+    digest = summarize([event("failed", 1, tool_name="Bash", reason=error)], since=0, until=10)
+
+    lines = render_text(digest, INTACT).splitlines()
+
+    start = lines.index(" " * 16 + "Exit code 1")
+    assert lines[start + 1 : start + 5] == [
+        " " * 16 + "2 failed, 41 passed",
+        " " * 16 + "line 3",
+        " " * 16 + "line 4",
+        " " * 16 + "…",
+    ]
+
+
 def test_text_says_so_when_nothing_needed_attention_or_happened():
     quiet = render_text(summarize([event("allowed", 1)], since=0, until=10), INTACT)
     assert "nothing was blocked, denied or failed" in quiet

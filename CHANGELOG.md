@@ -68,6 +68,14 @@ follows [Keep a Changelog](https://keepachangelog.com/).
 - `yoake digest --since` rejects a zero or negative duration.
 - The digest shows a denied or failed call's args from its `asked` event
   when the decision itself was logged without them.
+- The terminal digest keeps every line of a multi-line error (a failed
+  Bash command's exit code, then its output) under its call, up to four
+  lines, instead of starting the second line at the margin. The HTML
+  digest keeps the line breaks.
+- The README and website lead with `yoake install claude-code` (installed
+  with pipx, since the hooks run from wherever yoake is installed), and
+  their sample digests now come from a Claude Code session run through the
+  hooks.
 - The website is redesigned: a Roman statue working at a laptop, printed
   in purple halftone by a WebGL shader that ripples under the cursor, with
   the Claude, OpenAI and Gemini marks floating over the laptop; then one

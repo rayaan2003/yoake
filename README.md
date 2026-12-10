@@ -20,28 +20,32 @@ ran, what failed and what got stopped:
 ```
 $ yoake digest
 
-Log integrity: hash chains intact (13 events, 2 chains)
+Log integrity: hash chains intact (19 events, 2 chains)
 
 Needs your attention (3)
-  Dec 07 02:14  failed       run_shell  {"cmd": "pytest -q"}
-                exit code 1
-  Dec 07 02:31  blocked      drop_table  {"table": "users", "env": "prod"}
-                never drop tables in prod
-  Dec 07 03:05  denied       send_email  {"to": "[REDACTED:email]"}
-                bulk email needs a human (nobody answered)
+  Dec 10 02:14  failed       Bash  {"command": "pytest -q"}
+                Exit code 1
+                2 failed, 41 passed
+  Dec 10 02:31  blocked      Bash  {"command": "git push origin main --force"}
+                no force-pushing
+  Dec 10 03:05  denied       mcp__github__merge_pull_request  {"pull_number": 42}
+                merges need a person (by claude-code)
 
-11 tool calls in 2 sessions
-  8 allowed, 1 blocked, 1 approved, 1 denied (1 with no answer)
+10 tool calls in 2 sessions
+  8 allowed, 1 blocked, 0 approved, 1 denied
+  1 failed after starting
 ```
 
 ```bash
-pip install yoake
+pipx install yoake
+yoake install claude-code
 ```
 
 ## How it works
 
 1. **It checks the call.** Each tool call meets your policy before it
-   runs: allowed, blocked, or held until a person approves it in Slack.
+   runs: allowed, blocked, or held until a person approves it, in
+   Claude Code's own prompt, in Slack or on the dashboard.
 2. **It writes it down.** The call and its outcome go into a hash-chained
    log, with PII and secrets masked, so an edited or missing entry shows up.
 3. **It tells you in the morning.** `yoake digest` puts the blocked, denied
@@ -68,10 +72,17 @@ Put every tool call Claude Code makes through yoake (Bash, file edits,
 MCP tools, all of it):
 
 ```bash
+pipx install yoake    # somewhere that stays put: the hooks run from it
 yoake install claude-code
 ```
 
-Or wrap a Python tool:
+Then write a policy in `~/.yoake/policy.yaml` (until there is one, calls
+are recorded and nothing is blocked); the
+[guide](https://github.com/rayaan2003/yoake/blob/master/docs/guide.md#claude-code)
+has an example.
+
+For a Python agent, `pip install yoake` into its environment and wrap
+a tool:
 
 ```python
 from yoake import Action, PolicyEngine, Rule, guard

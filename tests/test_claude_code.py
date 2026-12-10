@@ -217,7 +217,7 @@ def test_asked_call_that_never_ran_is_denied_at_session_end(hooks):
         "t1",
         "claude-code",
     )
-    assert "didn't run" in denied["reason"]
+    assert denied["reason"] == "merges need a person"
     incident = summarize(read_events(hooks.log), 0, 2e9).attention[0]
     assert incident.args == {"pr": 7}
     assert verify_audit_log(hooks.log).breaks == []
