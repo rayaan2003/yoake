@@ -187,6 +187,14 @@ time are enough to decide whether to look closer. yoake doesn't schedule
 the digest itself; cron or a CI schedule already does that better than a
 long-running yoake process would.
 
+**The digest's suggestions are fixed rules over the log, not a model.**
+Each one points at something the log shows (a call failing three times
+in a session, unanswered approvals, shadow-rule hits, no rule ever
+matching), so it can be checked against the incidents listed below it, and
+running the digest costs nothing. The summary shows no cost figure: yoake
+sees tool calls, not model usage, and the only source for that is Claude
+Code's transcript files, whose format isn't documented.
+
 **How a block surfaces depends on the framework**, chosen so the model sees
 *why* and can react instead of the run crashing:
 

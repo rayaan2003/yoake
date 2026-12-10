@@ -4,12 +4,16 @@ message."""
 from __future__ import annotations
 
 import json
+import re
+import textwrap
+from collections import Counter
 from datetime import datetime
 from html import escape
 from typing import Any
 
 from yoake.audit_chain import ChainReport
 from yoake.digest import Digest, Incident, SessionSummary
+from yoake.stop import Stop
 
 _MAX_ARGS_LENGTH = 100
 _MAX_DETAIL_LINES = 4
@@ -19,6 +23,9 @@ _SLACK_INCIDENTS = 10
 # escapes to five.
 _SLACK_DETAIL_LENGTH = 500
 _SLACK_NAME_LENGTH = 100
+_MAX_TIPS = 3
+_TEXT_WIDTH = 88
+_TIP_COMMAND_LENGTH = 60
 
 _LABELS = {
     "blocked": "blocked",
@@ -29,10 +36,21 @@ _LABELS = {
 }
 
 
-def render_text(digest: Digest, integrity: ChainReport) -> str:
-    lines = [f"yoake digest: {_period(digest)}", "", f"Log integrity: {_integrity(integrity)}"]
+def render_text(digest: Digest, integrity: ChainReport, stopped: Stop | None = None) -> str:
+    """stopped: the stop in force now, if any (`yoake.stop.current_stop()`)."""
+    lines = [f"yoake digest: {_period(digest)}", ""]
+    for label, texts in _card(digest, integrity, stopped):
+        bullet = "- " if label == "Try" else ""
+        for n, text in enumerate(texts):
+            lines += textwrap.wrap(
+                text,
+                _TEXT_WIDTH,
+                initial_indent=f"{label if n == 0 else '':<6}  {bullet}",
+                subsequent_indent=" " * (8 + len(bullet)),
+                break_on_hyphens=False,
+            )
     if not digest.calls and not digest.failed:
-        return "\n".join([*lines, "", "No tool calls in this period."]) + "\n"
+        return "\n".join(lines) + "\n"
 
     lines += ["", f"Needs your attention ({len(digest.attention)})"]
     lines += _incident_lines(digest.attention) or ["  nothing was blocked, denied or failed"]
@@ -54,18 +72,19 @@ def render_text(digest: Digest, integrity: ChainReport) -> str:
     return "\n".join(lines) + "\n"
 
 
-def render_html(digest: Digest, integrity: ChainReport) -> str:
-    intact = not integrity.breaks
+def render_html(digest: Digest, integrity: ChainReport, stopped: Stop | None = None) -> str:
+    good = not integrity.breaks and stopped is None
+    rows = "".join(
+        f"<tr><th>{label}</th><td>{'<br>'.join(_html_code(text) for text in texts)}</td></tr>"
+        for label, texts in _card(digest, integrity, stopped)
+    )
     body = [
         "<h1>What your agents actually did</h1>",
         f"<p class=muted>{escape(_period(digest))}. Recorded by yoake at each tool call, "
         "not reported by the agent.</p>",
-        f"<p class='integrity {'ok' if intact else 'bad'}'>Log integrity: "
-        f"{escape(_integrity(integrity))}</p>",
+        f"<table class='card {'ok' if good else 'bad'}'>{rows}</table>",
     ]
-    if not digest.calls and not digest.failed:
-        body.append("<p>No tool calls in this period.</p>")
-    else:
+    if digest.calls or digest.failed:
         body.append(f"<h2>Needs your attention ({len(digest.attention)})</h2>")
         body.append(
             _incident_table(digest.attention)
@@ -93,19 +112,28 @@ def render_html(digest: Digest, integrity: ChainReport) -> str:
     return _PAGE.format(body="\n".join(body))
 
 
-def render_slack(digest: Digest, integrity: ChainReport) -> dict[str, Any]:
-    """`text` and `blocks` for Slack's chat.postMessage. Args are left out:
-    a channel reaches more people than the log does."""
+def render_slack(
+    digest: Digest, integrity: ChainReport, stopped: Stop | None = None
+) -> dict[str, Any]:
+    """`text` and `blocks` for Slack's chat.postMessage. Args are left out,
+    a channel reaching more people than the log does, except a repeated
+    failure's command in the suggestions."""
+    card = []
+    for label, texts in _card(digest, integrity, stopped):
+        if label == "Status":
+            texts = [f"{_status_emoji(integrity, stopped)} {texts[0]}"]
+        if label == "Try":
+            texts = [f"• {text}" for text in texts]
+            card.append(f"*{label}*\n" + "\n".join(_mrkdwn(text) for text in texts))
+        else:
+            card.append(f"*{label}*  {_mrkdwn(texts[0])}")
     blocks: list[dict[str, Any]] = [
         {"type": "header", "text": {"type": "plain_text", "text": "yoake digest"}},
         _slack_context(_mrkdwn(_period(digest))),
-        _slack_section(
-            f"{_integrity_emoji(integrity)} Log integrity: {_mrkdwn(_integrity(integrity))}"
-        ),
+        _slack_section("\n".join(card)),
     ]
     if not digest.calls and not digest.failed:
-        blocks.append(_slack_section("No tool calls in this period."))
-        return {"text": _slack_text(digest, integrity), "blocks": blocks}
+        return {"text": _slack_text(digest, integrity, stopped), "blocks": blocks}
 
     blocks.append(_slack_section(f"*Needs your attention ({len(digest.attention)})*"))
     blocks += _slack_incidents(digest.attention) or [
@@ -123,12 +151,13 @@ def render_slack(digest: Digest, integrity: ChainReport) -> dict[str, Any]:
     if digest.tools:
         tools = " · ".join(f"{_code(name)} {n}" for name, n in digest.tools[:_TOP_TOOLS])
         blocks.append(_slack_context(f"Most used: {tools}"))
-    return {"text": _slack_text(digest, integrity), "blocks": blocks}
+    return {"text": _slack_text(digest, integrity, stopped), "blocks": blocks}
 
 
-def _slack_text(digest: Digest, integrity: ChainReport) -> str:
+def _slack_text(digest: Digest, integrity: ChainReport, stopped: Stop | None) -> str:
     """What Slack shows in notifications, where blocks aren't rendered."""
-    parts = [_headline(digest) if digest.calls or digest.failed else "no tool calls"]
+    parts = ["STOPPED"] if stopped else []
+    parts.append(_headline(digest) if digest.calls or digest.failed else "no tool calls")
     if digest.attention:
         parts.append(f"{len(digest.attention)} to look at")
     if integrity.breaks:
@@ -136,10 +165,73 @@ def _slack_text(digest: Digest, integrity: ChainReport) -> str:
     return "yoake digest: " + ", ".join(parts)
 
 
-def _integrity_emoji(report: ChainReport) -> str:
-    if report.breaks:
+def _status_emoji(report: ChainReport, stopped: Stop | None) -> str:
+    if report.breaks or stopped:
         return ":warning:"
     return ":white_check_mark:" if report.events else ":grey_question:"
+
+
+def _card(
+    digest: Digest, integrity: ChainReport, stopped: Stop | None
+) -> list[tuple[str, list[str]]]:
+    """The few lines at the top of a digest: (label, lines) for Calls,
+    Status and, when there's anything to suggest, Try."""
+    state = f"{stopped.describe()}, until `yoake resume`" if stopped else "running"
+    card = [
+        ("Calls", [_calls(digest)]),
+        ("Status", [f"{state} · log: {_integrity(integrity)}"]),
+    ]
+    if tips := _tips(digest):
+        card.append(("Try", tips))
+    return card
+
+
+def _calls(digest: Digest) -> str:
+    if not digest.calls and not digest.failed:
+        return "none in this period"
+    parts = [f"{digest.calls} in {_count(len(digest.sessions), 'session')}"]
+    counts = {"failed": digest.failed, "blocked": digest.blocked, "denied": digest.denied}
+    parts += [f"{n} {word}" for word, n in counts.items() if n]
+    if digest.shadow:
+        parts.append(f"{len(digest.shadow)} would have been stopped")
+    if len(parts) == 1:
+        parts.append("nothing blocked, denied or failed")
+    return " · ".join(parts)
+
+
+def _tips(digest: Digest) -> list[str]:
+    """Suggestions from what's in the log, most pressing first."""
+    tips = [
+        f"{_call(loop.tool_name, loop.args)} failed {loop.failures} times in session "
+        f"{loop.session_id[:8]}: a `breaker:` in the policy stops a loop like this"
+        for loop in digest.loops
+    ]
+    if digest.unanswered:
+        tips.append(
+            f"{_count(digest.unanswered, 'approval')} got no answer: for runs nobody "
+            "watches, use `--approval slack`"
+        )
+    for reason, n in Counter(i.reason for i in digest.shadow).most_common():
+        which = f" ({reason})" if reason else ""
+        tips.append(
+            f"A watching rule would have stopped {_count(n, 'call')}{which}: delete its "
+            "`shadow: true` to enforce it, or narrow it if they were fine"
+        )
+    if digest.only_recorded:
+        tips.append(
+            "No rule matched any call, so yoake only recorded them: write a policy, or "
+            "run `yoake install claude-code` for a starter one"
+        )
+    return tips[:_MAX_TIPS]
+
+
+def _call(tool_name: str, args: dict[str, Any]) -> str:
+    command = args.get("command")
+    if not isinstance(command, str):
+        return f"`{tool_name}`"
+    # A backtick in the command would end the code span early.
+    command = _cut(command, _TIP_COMMAND_LENGTH).replace("`", "'")
+    return f"{tool_name} `{command}`"
 
 
 def _slack_incidents(incidents: list[Incident]) -> list[dict[str, Any]]:
@@ -251,6 +343,11 @@ def _incident_lines(incidents: list[Incident]) -> list[str]:
     return lines
 
 
+def _html_code(text: str) -> str:
+    """`text` escaped, with its `backtick` spans as <code>."""
+    return re.sub(r"`([^`]*)`", r"<code>\1</code>", escape(text))
+
+
 def _incident_table(incidents: list[Incident]) -> str:
     if not incidents:
         return ""
@@ -284,9 +381,13 @@ _PAGE = """<!doctype html>
   code {{ font-size: 0.9em; overflow-wrap: anywhere; }}
   .muted {{ color: var(--muted); }}
   .detail {{ white-space: pre-line; }}
-  .integrity {{ padding: 0.5rem 0.75rem; border-radius: 6px; border: 1px solid var(--line); }}
-  .integrity.ok {{ border-color: #16a34a; }}
-  .integrity.bad {{ border-color: #dc2626; font-weight: 600; }}
+  .card {{ border: 1px solid var(--line); border-radius: 6px; border-collapse: separate;
+    padding: 0.25rem 0.75rem; }}
+  .card th {{ text-align: left; vertical-align: top; padding: 0.45rem 1rem 0.45rem 0;
+    white-space: nowrap; }}
+  .card td, .card th {{ border-top: 0; }}
+  .card.ok {{ border-color: #16a34a; }}
+  .card.bad {{ border-color: #dc2626; }}
   .tag {{ padding: 0.1rem 0.45rem; border-radius: 999px; font-size: 0.8rem;
     border: 1px solid var(--line); white-space: nowrap; }}
   .tag.blocked, .tag.denied, .tag.failed {{ border-color: #dc2626; }}

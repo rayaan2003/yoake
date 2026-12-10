@@ -7,6 +7,7 @@ from yoake.audit import AuditLogger
 from yoake.audit_chain import ChainFinding, ChainReport, verify_audit_log
 from yoake.digest import read_events, summarize
 from yoake.digest_render import render_html, render_slack, render_text
+from yoake.stop import Stop
 
 INTACT = ChainReport(events=4, chains=1, unchained=0, breaks=[])
 
@@ -149,7 +150,7 @@ def test_text_puts_integrity_and_attention_before_the_totals():
     assert "3 tool calls in 1 session" in text
     assert "1 allowed, 1 blocked, 0 approved, 1 denied (1 with no answer)" in text
     assert (
-        text.index("Log integrity")
+        text.index("Status  running · log: hash chains intact")
         < text.index("Needs your attention (2)")
         < text.index("3 tool calls")
     )
@@ -174,7 +175,8 @@ def test_text_says_so_when_nothing_needed_attention_or_happened():
     quiet = render_text(summarize([event("allowed", 1)], since=0, until=10), INTACT)
     assert "nothing was blocked, denied or failed" in quiet
     empty = render_text(summarize([], since=0, until=10), INTACT)
-    assert "No tool calls in this period." in empty
+    assert "Calls   none in this period" in empty
+    assert "Needs your attention" not in empty
 
 
 def test_a_broken_chain_is_reported_not_called_intact():
@@ -184,7 +186,7 @@ def test_a_broken_chain_is_reported_not_called_intact():
     digest = summarize([event("allowed", 1)], since=0, until=10)
     assert "1 problem found. Run `yoake verify-audit`." in render_text(digest, broken)
     assert "intact" not in render_text(digest, broken)
-    assert "integrity bad" in render_html(digest, broken)
+    assert "card bad" in render_html(digest, broken)
 
 
 def test_long_args_are_cut_short():
@@ -252,7 +254,7 @@ def test_slack_puts_attention_first_and_leaves_args_out():
     message = render_slack(digest, INTACT)
     assert_slack_accepts(message)
     text = slack_text(message)
-    assert ":white_check_mark: Log integrity: hash chains intact" in text
+    assert "*Status*  :white_check_mark: running · log: hash chains intact" in text
     assert "*blocked*  `drop_table`" in text
     assert "never in prod" in text
     assert "*would block*  `wire`" in text
@@ -270,7 +272,7 @@ def test_slack_says_so_when_nothing_happened():
     assert "Nothing was blocked, denied or failed." in slack_text(quiet)
     assert "more." not in slack_text(quiet)
     empty = render_slack(summarize([], since=0, until=10), INTACT)
-    assert "No tool calls in this period." in slack_text(empty)
+    assert "*Calls*  none in this period" in slack_text(empty)
     assert empty["text"] == "yoake digest: no tool calls"
 
 
@@ -279,7 +281,7 @@ def test_slack_flags_a_broken_chain_even_with_no_calls():
         events=2, chains=1, unchained=0, breaks=[ChainFinding(2, "c1", "hash mismatch")]
     )
     message = render_slack(summarize([], since=0, until=10), broken)
-    assert ":warning: Log integrity: 1 problem found." in slack_text(message)
+    assert ":warning: running · log: 1 problem found." in slack_text(message)
     assert message["text"] == "yoake digest: no tool calls, 1 log problem"
 
 
@@ -308,3 +310,140 @@ def test_slack_caps_a_long_night_within_slacks_limits():
     assert text.count("*blocked*") == 10
     assert text.count("*would block*") == 10
     assert text.count("…and 15 more. `yoake digest` lists them all.") == 2
+
+
+def card(text: str) -> list[str]:
+    """The card's lines: from the first after the heading to the blank one."""
+    lines = text.splitlines()
+    return lines[2 : lines.index("", 2)] if "" in lines[2:] else lines[2:]
+
+
+def flat(lines: list[str]) -> str:
+    """Wrapped card lines as one string, so a test doesn't depend on where
+    the terminal width breaks them."""
+    return " ".join(" ".join(lines).split())
+
+
+def test_card_sums_up_the_period():
+    digest = summarize(
+        [
+            event("allowed", 1, session_id="a"),
+            event("failed", 2, session_id="a"),
+            event("blocked", 3, session_id="b", reason="no"),
+            event("would_block", 4, session_id="b", reason="secrets"),
+        ],
+        since=0,
+        until=10,
+    )
+
+    lines = card(render_text(digest, INTACT))
+
+    assert lines[0] == "Calls   2 in 2 sessions · 1 failed · 1 blocked · 1 would have been stopped"
+    assert lines[1].startswith("Status  running · log: hash chains intact")
+
+
+def test_card_leads_with_a_stop_in_force():
+    stopped = Stop("going to bed", "yoake stop", 0)
+    digest = summarize([event("allowed", 1)], since=0, until=10)
+
+    status = card(render_text(digest, INTACT, stopped))[1]
+
+    assert status.startswith("Status  stopped: going to bed (yoake stop), until `yoake resume`")
+    assert "card bad" in render_html(digest, INTACT, stopped)
+    message = render_slack(digest, INTACT, stopped)
+    assert ":warning: stopped: going to bed" in slack_text(message)
+    assert message["text"].startswith("yoake digest: STOPPED, ")
+
+
+def test_a_call_failing_again_and_again_is_flagged():
+    events = [
+        event("allowed", n, call_id=f"c{n}", session_id="0123456789ab", tool_name="Bash",
+              args={"command": "pytest -q"})
+        for n in range(4)
+    ] + [
+        event("failed", n + 0.5, call_id=f"c{n}", session_id="0123456789ab", tool_name="Bash")
+        for n in range(4)
+    ]
+    digest = summarize(events, since=0, until=10)
+
+    assert [(loop.tool_name, loop.args, loop.failures) for loop in digest.loops] == [
+        ("Bash", {"command": "pytest -q"}, 4)
+    ]
+    assert flat(card(render_text(digest, INTACT))[2:]) == (
+        "Try - Bash `pytest -q` failed 4 times in session 01234567: a `breaker:` in the "
+        "policy stops a loop like this"
+    )
+
+
+def test_two_failures_are_not_a_loop():
+    events = [event("failed", n, tool_name="Bash", args={"command": "make"}) for n in range(2)]
+    assert summarize(events, since=0, until=10).loops == []
+
+
+def test_tips_for_unanswered_approvals_and_watching_rules():
+    digest = summarize(
+        [
+            event("denied", 1, reason="refunds need a person"),
+            event("would_block", 2, reason="touches .env"),
+            event("would_block", 3, reason="touches .env"),
+        ],
+        since=0,
+        until=10,
+    )
+
+    tips = card(render_text(digest, INTACT))[2:]
+
+    assert tips[0].startswith("Try     - 1 approval got no answer")
+    assert flat(tips) == (
+        "Try - 1 approval got no answer: for runs nobody watches, use `--approval slack` "
+        "- A watching rule would have stopped 2 calls (touches .env): delete its "
+        "`shadow: true` to enforce it, or narrow it if they were fine"
+    )
+    assert all(len(line) <= 88 for line in tips)
+
+
+def test_record_only_is_pointed_out():
+    default = "no matching rule — default allow"
+    recorded = summarize([event("allowed", n, reason=default) for n in range(3)], 0, 10)
+    by_rule = summarize([event("allowed", 1, reason="matched rule 'reads'")], 0, 10)
+    blocked_by_default = event("blocked", 1, reason="no matching rule — default block")
+    by_default_block = summarize([blocked_by_default], 0, 10)
+
+    assert recorded.only_recorded
+    assert "No rule matched any call" in render_text(recorded, INTACT)
+    assert not by_rule.only_recorded
+    assert not by_default_block.only_recorded
+
+
+def test_no_try_line_when_theres_nothing_to_suggest():
+    digest = summarize([event("allowed", 1, reason="matched rule 'reads'")], 0, 10)
+    assert not any(line.startswith("Try") for line in render_text(digest, INTACT).splitlines())
+
+
+def test_at_most_three_tips():
+    events = [event("would_block", n, reason=f"rule {n}") for n in range(5)]
+    lines = card(render_text(summarize(events, 0, 10), INTACT))
+    assert len([ln for ln in lines if "- A watching rule" in ln]) == 3
+
+
+def test_slack_tips_escape_what_the_agent_sent():
+    events = [
+        event("failed", n, tool_name="Bash", args={"command": "echo <!channel> `x`"})
+        for n in range(3)
+    ]
+    message = render_slack(summarize(events, 0, 10), INTACT)
+
+    assert_slack_accepts(message)
+    text = slack_text(message)
+    assert "<!channel>" not in text
+    assert "• Bash `echo &lt;!channel&gt; 'x'` failed 3 times" in text
+
+
+def test_html_card_shows_code_spans_and_escapes():
+    events = [
+        event("failed", n, tool_name="Bash", args={"command": "echo '<b>'"}) for n in range(3)
+    ]
+    html = render_html(summarize(events, 0, 10), INTACT)
+
+    assert "Bash <code>echo &#x27;&lt;b&gt;&#x27;</code> failed 3 times" in html
+    assert "<b>" not in html

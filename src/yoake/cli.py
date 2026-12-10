@@ -392,15 +392,17 @@ def _digest(
 ) -> int:
     from yoake.digest import read_events, summarize
     from yoake.digest_render import render_html, render_slack, render_text
+    from yoake.stop import current_stop
 
     now = time.time()
+    stopped = current_stop()
     try:
         digest = summarize(read_events(log), now - since, now)
         integrity = verify_audit_log(log)
         if html:
-            html.write_text(render_html(digest, integrity), encoding="utf-8")
+            html.write_text(render_html(digest, integrity, stopped), encoding="utf-8")
         if slack_channel:
-            _post_to_slack(slack_channel, render_slack(digest, integrity))
+            _post_to_slack(slack_channel, render_slack(digest, integrity, stopped))
     except (OSError, ValueError, ImportError) as e:
         parser.error(str(e))
     if html:
@@ -408,7 +410,7 @@ def _digest(
     elif slack_channel:
         print(f"posted to {slack_channel}")
     else:
-        print(render_text(digest, integrity), end="")
+        print(render_text(digest, integrity, stopped), end="")
     return 0
 
 

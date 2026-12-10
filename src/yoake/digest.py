@@ -16,6 +16,15 @@ from typing import Any
 
 _DECISIONS = ("allowed", "blocked", "approved", "denied")
 
+# The same call failing this often in one session looks like an agent
+# retrying instead of changing course.
+_LOOP_FAILURES = 3
+
+# Reasons the policy engine gives an allowed call no rule matched.
+_UNMATCHED = ("no matching rule", "shadow mode")
+# Any of these means the policy did more than allow by default.
+_POLICY_ACTIONS = ("blocked", "approved", "denied", "would_block", "would_approve")
+
 
 @dataclass(frozen=True)
 class Incident:
@@ -43,6 +52,16 @@ class SessionSummary:
 
 
 @dataclass(frozen=True)
+class Loop:
+    """The same call failing again and again in one session."""
+
+    session_id: str
+    tool_name: str
+    args: dict[str, Any]
+    failures: int
+
+
+@dataclass(frozen=True)
 class Digest:
     since: float
     until: float
@@ -60,6 +79,11 @@ class Digest:
     # (tool name, calls), most used first.
     tools: list[tuple[str, int]]
     sessions: list[SessionSummary]
+    # Most failures first.
+    loops: list[Loop]
+    # Every call was allowed by default, with no rule, limit or stop
+    # involved: yoake recorded them and did nothing more.
+    only_recorded: bool
 
     @property
     def calls(self) -> int:
@@ -103,6 +127,8 @@ def summarize(events: Iterable[dict[str, Any]], since: float, until: float) -> D
     shadow: list[Incident] = []
     by_session: dict[str, list[dict[str, Any]]] = {}
     unanswered = 0
+    failures: Counter[tuple[str, str, str]] = Counter()
+    policy_acted = False
 
     for event in events:
         if not since <= event["timestamp"] < until:
@@ -119,6 +145,15 @@ def summarize(events: Iterable[dict[str, Any]], since: float, until: float) -> D
             attention.append(_incident(event, args_by_call))
         elif action.startswith("would_"):
             shadow.append(_incident(event, args_by_call))
+        if action == "failed":
+            incident = attention[-1]
+            key = json.dumps(incident.args, sort_keys=True, default=str)
+            failures[(incident.session_id, incident.tool_name, key)] += 1
+        reason = str(event.get("reason", ""))
+        if action in _POLICY_ACTIONS or (
+            action == "allowed" and not reason.startswith(_UNMATCHED)
+        ):
+            policy_acted = True
 
     return Digest(
         since=since,
@@ -133,6 +168,12 @@ def summarize(events: Iterable[dict[str, Any]], since: float, until: float) -> D
         shadow=shadow,
         tools=tools.most_common(),
         sessions=[_session(session_id, evs) for session_id, evs in by_session.items()],
+        loops=[
+            Loop(session_id, tool_name, json.loads(args), n)
+            for (session_id, tool_name, args), n in failures.most_common()
+            if n >= _LOOP_FAILURES
+        ],
+        only_recorded=bool(counts["allowed"]) and not policy_acted,
     )
 
 

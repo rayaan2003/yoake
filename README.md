@@ -20,20 +20,23 @@ ran, what failed and what got stopped:
 ```
 $ yoake digest
 
-Log integrity: hash chains intact (19 events, 2 chains)
+Calls   13 in 2 sessions · 3 failed · 1 blocked · 1 denied · 1 would have been stopped
+Status  running · log: hash chains intact (26 events, 2 chains)
+Try     - Bash `pytest -q` failed 3 times in session a41c: a `breaker:` in the policy
+          stops a loop like this
+        - A watching rule would have stopped 1 call (touches a secrets file from the
+          shell): delete its `shadow: true` to enforce it, or narrow it if they were
+          fine
 
-Needs your attention (3)
+Needs your attention (5)
   Dec 10 02:14  failed       Bash  {"command": "pytest -q"}
                 Exit code 1
                 2 failed, 41 passed
+  ...
   Dec 10 02:31  blocked      Bash  {"command": "git push origin main --force"}
-                no force-pushing
+                force-pushing main or master rewrites shared history
   Dec 10 03:05  denied       mcp__github__merge_pull_request  {"pull_number": 42}
                 merges need a person (by claude-code)
-
-10 tool calls in 2 sessions
-  8 allowed, 1 blocked, 0 approved, 1 denied
-  1 failed after starting
 ```
 
 ```bash
@@ -48,9 +51,9 @@ yoake install claude-code
    Claude Code's own prompt, in Slack or on the dashboard.
 2. **It writes it down.** The call and its outcome go into a hash-chained
    log, with PII and secrets masked, so an edited or missing entry shows up.
-3. **It tells you in the morning.** `yoake digest` puts the blocked, denied
-   and failed calls first, then the totals, in your terminal or a Slack
-   channel.
+3. **It tells you in the morning.** `yoake digest` opens with a short
+   summary and what to change, then the blocked, denied and failed calls,
+   in your terminal, a Slack channel or an HTML page.
 
 ## Ask the agent, or ask yoake
 

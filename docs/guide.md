@@ -538,44 +538,64 @@ guarded = guard(refund, policy=policy, audit=audit)
 what needs a person first:
 
 ```
-$ yoake digest ~/.yoake/audit.jsonl
-yoake digest: Dec 06 21:00 to Dec 07 21:00
+$ yoake digest
+yoake digest: Dec 09 21:00 to Dec 10 21:00
 
-Log integrity: hash chains intact (13 events, 2 chains)
+Calls   13 in 2 sessions · 3 failed · 1 blocked · 1 denied · 1 would have been stopped
+Status  running · log: hash chains intact (26 events, 2 chains)
+Try     - Bash `pytest -q` failed 3 times in session a41c: a `breaker:` in the policy
+          stops a loop like this
+        - A watching rule would have stopped 1 call (touches a secrets file from the
+          shell): delete its `shadow: true` to enforce it, or narrow it if they were
+          fine
 
-Needs your attention (3)
-  Dec 07 02:14  failed       run_shell  {"cmd": "pytest -q"}
-                exit code 1
-  Dec 07 02:31  blocked      drop_table  {"table": "users", "env": "prod"}
-                never drop tables in prod
-  Dec 07 03:05  denied       send_email  {"to": "[REDACTED:email]"}
-                bulk email needs a human (nobody answered)
+Needs your attention (5)
+  Dec 10 02:14  failed       Bash  {"command": "pytest -q"}
+                Exit code 1
+                2 failed, 41 passed
+  ...
+  Dec 10 02:31  blocked      Bash  {"command": "git push origin main --force"}
+                force-pushing main or master rewrites shared history
+  Dec 10 03:05  denied       mcp__github__merge_pull_request  {"pull_number": 42}
+                merges need a person (by claude-code)
 
 Shadow rules would have stepped in (1)
-  Dec 07 03:40  would block  wire_transfer  {"amount": 900}
-                shadow: transfers over 500
+  Dec 10 03:40  would block  Bash  {"command": "cat .env"}
+                touches a secrets file from the shell
 
-11 tool calls in 2 sessions
-  8 allowed, 1 blocked, 1 approved, 1 denied (1 with no answer)
-  1 failed after starting
+13 tool calls in 2 sessions
+  11 allowed, 1 blocked, 0 approved, 1 denied
+  3 failed after starting
 ```
 
-The most-used tools and a line per session follow. `--since 8h` (or `30m`,
-`2d`) changes the window, and `--html report.html` writes the same report
-as one self-contained page. Args appear as they are
-in the log, so they're masked unless you turned redaction off. The
-integrity line is the file-only check from `yoake verify-audit`; run that
-command for the details of any problem.
+The first lines are the summary:
+
+- **Calls**: the totals, and how many calls shadow rules would have stopped.
+- **Status**: whether yoake is running, or stopped by `yoake stop` or the
+  breaker (and so blocking every call until `yoake resume`), and whether
+  the log's hash chains are intact. That's the file-only check from
+  `yoake verify-audit`; run that command for the details of any problem.
+- **Try**: up to three suggestions, worked out from the log by fixed rules:
+  the same call failing three or more times in one session (an agent
+  retrying instead of changing course), approvals nobody answered, shadow
+  rules that would have stopped calls, and a log where no rule matched
+  anything, so yoake only recorded. There's no line when none apply.
+
+The most-used tools and a line per session follow the totals. `--since 8h`
+(or `30m`, `2d`) changes the window, and `--html report.html` writes the
+same report as one self-contained page. Args appear as they are in the
+log, so they're masked unless you turned redaction off.
 
 ### In Slack
 
 `--slack-channel C0123ABC` posts the digest to a channel instead of
 printing it, using the same bot as Slack approvals: `pip install
 yoake[slack]`, a bot token with `chat:write` in `$SLACK_BOT_TOKEN`, and the
-bot invited to the channel. The message shows the tool, the reason and the
-time for up to 10 blocked, denied or failed calls, then the totals; it
-leaves call args out, since a channel reaches more people than the log
-does. Run `yoake digest` on the machine with the log for the rest.
+bot invited to the channel. The message opens with the same summary, then
+shows the tool, the reason and the time for up to 10 blocked, denied or
+failed calls, then the totals. It leaves call args out, since a channel
+reaches more people than the log does; the one exception is the command of
+a call that kept failing, in the suggestions. Run `yoake digest` on the machine with the log for the rest.
 
 To get it every morning at 8, from cron:
 
