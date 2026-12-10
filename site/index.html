@@ -172,39 +172,65 @@
   }
   h2 em { font-style: italic; color: var(--lilac); }
 
-  .versus {
-    position: relative;
-    isolation: isolate;
+  /* One night three ways: what the agent says, what yoake saw, what you read. */
+  .story {
     margin-top: clamp(56px, 7vw, 96px);
     display: grid;
-    grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
-    gap: clamp(40px, 7vw, 112px);
-    align-items: center;
+    grid-template-columns: minmax(0, .85fr) minmax(0, 1.05fr) minmax(0, 1.1fr);
+    gap: clamp(32px, 4.5vw, 72px);
+    align-items: start;
   }
   /* The hero's halftone, faint, behind the sheet. */
-  .versus::before {
+  .read { position: relative; isolation: isolate; }
+  .read::before {
     content: "";
     position: absolute;
-    inset: -12% -6% -12% 38%;
+    inset: -22% -18% -10% -18%;
     z-index: -1;
-    background: radial-gradient(circle, rgba(140, 115, 242, .75) 1.4px, transparent 1.8px) 0 0 / 9px 9px;
+    background: radial-gradient(circle, rgba(140, 115, 242, .7) 1.4px, transparent 1.8px) 0 0 / 9px 9px;
     -webkit-mask-image: radial-gradient(closest-side, #000, transparent);
     mask-image: radial-gradient(closest-side, #000, transparent);
   }
-  .said .label { color: var(--lilac); }
-  .said blockquote {
-    margin-top: 20px;
-    font: italic 300 clamp(2rem, 3.4vw, 3.1rem)/1.12 var(--display);
+  .beat { display: grid; gap: 22px; min-width: 0; }
+  .beat .label { color: var(--lilac); }
+  .beat figcaption { color: #a99fd6; font-size: 1.08rem; line-height: 1.4; max-width: 24rem; text-wrap: pretty; }
+  .beat blockquote {
+    font: italic 300 clamp(1.9rem, 2.7vw, 2.7rem)/1.12 var(--display);
     color: var(--paper);
     text-wrap: balance;
   }
 
+  /* The night as yoake saw it: one dot per tool call on a line. */
+  .night { list-style: none; padding: 0; position: relative; display: grid; gap: 12px; font: 400 .8rem/1.2 var(--mono); }
+  .night::before {
+    content: "";
+    position: absolute;
+    top: 6px;
+    bottom: 6px;
+    left: calc(3.3em + 12px + 4px);
+    width: 1px;
+    background: rgba(247, 240, 251, .22);
+  }
+  .night li { display: grid; grid-template-columns: 3.3em 9px minmax(0, 1fr) auto; gap: 0 12px; align-items: center; color: var(--mist); }
+  .night time { color: #7e74ad; font-variant-numeric: tabular-nums; }
+  .night i { width: 9px; height: 9px; border-radius: 50%; background: var(--lilac); box-shadow: 0 0 0 4px var(--deep); position: relative; }
+  .night span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .night b { font-weight: 400; font-size: .92em; }
+  .night .bad i { background: #ff9bb3; }
+  .night .bad b { color: #ff9bb3; }
+  .night .stop i { background: #ff9bb3; border-radius: 1px; transform: rotate(45deg); }
+  .night .watch i { background: var(--deep); border: 1px solid var(--lilac); }
+  .night .watch b { color: var(--lilac); }
+  .night .bad span, .night .stop span { color: var(--paper); }
+  .night .rest { color: #6f64a3; }
+  .night .rest i { background: #4a3f8f; }
+
   .paper {
     background: var(--paper);
     color: var(--ink);
-    padding: 0 clamp(22px, 3vw, 34px) clamp(22px, 3vw, 30px);
+    padding: 0 clamp(20px, 2.4vw, 30px) clamp(18px, 2.4vw, 26px);
     box-shadow: 0 40px 90px -40px rgba(0, 0, 0, .7);
-    font: 400 .84rem/1.75 var(--mono);
+    font: 400 .8rem/1.75 var(--mono);
     min-width: 0;
   }
   .paper .masthead {
@@ -212,12 +238,12 @@
     justify-content: space-between;
     align-items: baseline;
     gap: 16px;
-    padding: 22px 0 12px;
+    padding: 20px 0 11px;
     border-bottom: 2px solid var(--ink);
   }
-  .paper .masthead b { font: 400 1.6rem/1 var(--display); }
-  .paper .masthead span { font: 500 .66rem/1 var(--mono); letter-spacing: .18em; text-transform: uppercase; color: #5a4fa0; }
-  .paper pre { margin: 0; padding-top: 16px; font: inherit; overflow-x: auto; }
+  .paper .masthead b { font: 400 1.5rem/1 var(--display); }
+  .paper .masthead span { font: 500 .62rem/1 var(--mono); letter-spacing: .18em; text-transform: uppercase; color: #5a4fa0; }
+  .paper pre { margin: 0; padding-top: 14px; font: inherit; overflow-x: auto; }
   .paper .k { font-weight: 500; }
   .paper .dim { color: #7a70b3; }
   .paper .ok { color: #157a4a; }
@@ -251,10 +277,13 @@
   footer .links { display: flex; flex-wrap: wrap; gap: 8px 24px; }
   footer i { font: 500 .9rem/1 "Shippori Mincho", "Hiragino Mincho ProN", serif; font-style: normal; color: var(--paper); }
 
-  @media (max-width: 900px) {
-    .versus { grid-template-columns: minmax(0, 1fr); }
-    .versus::before { inset: 30% -10% -10% -10%; }
+  @media (max-width: 1080px) {
+    .story { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); }
+    .story .said { grid-column: 1 / -1; }
     .ways { flex-direction: column; }
+  }
+  @media (max-width: 760px) {
+    .story { grid-template-columns: minmax(0, 1fr); gap: 56px; }
   }
   @media (max-width: 640px) {
     /* Small enough that the sheet's longest line fits a phone. */
@@ -312,20 +341,41 @@
       <h2>Ask the agent, <em>or ask yoake.</em></h2>
     </header>
 
-    <div class="versus">
-      <figure class="said">
-        <span class="label">The agent, 07:00</span>
+    <div class="story">
+      <figure class="beat said">
+        <span class="label">The agent says</span>
         <blockquote>&ldquo;Done. All tests pass, and the fix is on main.&rdquo;</blockquote>
+        <figcaption>Its own account of the night, from its own memory of it.</figcaption>
       </figure>
-      <figure class="paper" aria-label="What yoake recorded that night">
-        <div class="masthead"><b>yoake digest</b><span>Wed 10 Dec &middot; 07:00</span></div>
-<pre><span class="k">Calls </span>  13 &middot; 3 failed &middot; 1 blocked &middot; 1 denied
-<span class="k">Status</span>  <span class="ok">running</span> &middot; log intact
-<span class="k">Try   </span>  pytest failed 3 times: add a breaker
 
-<span class="dim">02:14</span>  <span class="bad">failed </span>  pytest -q  &times;3
-<span class="dim">02:31</span>  <span class="bad">blocked</span>  git push --force origin main
-<span class="dim">03:05</span>  <span class="bad">denied </span>  merge_pull_request</pre>
+      <figure class="beat saw">
+        <span class="label">yoake saw</span>
+        <ol class="night" aria-label="Tool calls that night">
+          <li><time>23:12</time><i></i><span>Read src/billing.py</span></li>
+          <li><time>23:14</time><i></i><span>Edit src/billing.py</span></li>
+          <li class="bad"><time>02:14</time><i></i><span>pytest -q</span><b>failed</b></li>
+          <li class="bad"><time>02:16</time><i></i><span>pytest -q</span><b>failed</b></li>
+          <li class="bad"><time>02:19</time><i></i><span>pytest -q</span><b>failed</b></li>
+          <li class="stop"><time>02:31</time><i></i><span>git push --force main</span><b class="bad">blocked</b></li>
+          <li class="stop"><time>03:05</time><i></i><span>merge pull request</span><b class="bad">never ran</b></li>
+          <li class="watch"><time>03:40</time><i></i><span>cat .env</span><b>would block</b></li>
+          <li class="rest"><time></time><i></i><span>5 more calls, all fine</span></li>
+        </ol>
+        <figcaption>Every tool call, checked against your rules before it runs and written to a log the agent can&rsquo;t quietly edit.</figcaption>
+      </figure>
+
+      <figure class="beat read">
+        <span class="label">You read, 07:00</span>
+        <div class="paper" role="img" aria-label="The yoake digest for that night">
+          <div class="masthead"><b>yoake digest</b><span>Wed 10 Dec</span></div>
+<pre><span class="k">Calls </span>  13 &middot; <span class="bad">3 failed</span> &middot; <span class="bad">1 blocked</span>
+        <span class="bad">1 denied</span> &middot; 1 would be stopped
+<span class="k">Status</span>  <span class="ok">running</span> &middot; log intact
+<span class="k">Try   </span>  pytest failed 3 times:
+        add a breaker
+        turn on the .env rule</pre>
+        </div>
+        <figcaption>A short page each morning: what went wrong, whether yoake is still on guard, and what to change.</figcaption>
       </figure>
     </div>
 
