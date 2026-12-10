@@ -277,8 +277,13 @@ def _hook(args: argparse.Namespace) -> int:
 
 
 def _install(parser: argparse.ArgumentParser, args: argparse.Namespace) -> int:
-    from yoake.integrations.claude_code_settings import install, settings_path
+    from yoake.integrations.claude_code_settings import (
+        install,
+        settings_path,
+        write_starter_policy,
+    )
 
+    default = _default_policy()
     try:
         _check_approval_options(args)
         if args.policy:
@@ -288,22 +293,22 @@ def _install(parser: argparse.ArgumentParser, args: argparse.Namespace) -> int:
         # by default; otherwise short, so a stuck hook doesn't stall the session.
         timeout = 600 if args.approval in ("slack", "dashboard") else 30
         install(path, shlex.join(_hook_argv(args)), timeout)
+        wrote_starter = not (args.policy or args.dashboard_url) and write_starter_policy(default)
     except (PolicyConfigError, OSError, ValueError) as e:
         parser.error(str(e))
 
-    if args.dashboard_url:
-        policy = args.policy or "the dashboard's"
-        log = args.dashboard_url
-    else:
-        default = _default_policy()
-        policy = args.policy or (
-            default if default.exists() else f"none yet, so nothing is blocked ({default})"
-        )
-        log = args.audit_log
     print(f"Added yoake's hooks to {path}.")
     print("Every tool call in new Claude Code sessions now goes through yoake.")
-    print(f"  policy:    {policy}")
-    print(f"  audit log: {log}")
+    if wrote_starter:
+        print(f"Wrote a starter policy to {default}:")
+        print("  blocks:  force-pushes to main/master, rm -rf on / or your home folder")
+        print("  watches: secrets files, curl | sh, publishes and deploys")
+        print("           (logged as what it would have done; edit the file to enforce)")
+    elif args.dashboard_url:
+        print(f"  policy:    {args.policy or 'from the dashboard'}")
+    else:
+        print(f"  policy:    {args.policy or default}")
+    print(f"  audit log: {args.dashboard_url or args.audit_log}")
     print("See what happened with `yoake digest`; undo with `yoake uninstall claude-code`.")
     return 0
 

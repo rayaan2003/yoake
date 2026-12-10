@@ -25,6 +25,16 @@ follows [Keep a Changelog](https://keepachangelog.com/).
   PreToolUse hook is set to fail closed. Each session is one hash chain,
   and limits and the breaker count per session, through a locked state
   file per session under `~/.yoake/claude-code/`, removed when it ends.
+- **A starter policy for Claude Code.** `yoake install claude-code` writes
+  `~/.yoake/policy.yaml` when there isn't one (and no `--policy` or
+  `--dashboard-url` was given), so yoake does something from the first
+  session. It blocks force-pushing main or master and `rm -r` on `/` or the
+  home folder, and watches in shadow mode for secrets files (`.env`, SSH,
+  AWS and GPG keys, `.pem`), `curl | sh`, and publishing or deploying;
+  the breaker is in it, commented out. Install never overwrites an
+  existing policy. Every rule is tested against the commands it should
+  catch and harmless ones it mustn't (`--force-with-lease`,
+  `rm -rf ./build`, `.env.example`).
 - `AuditLogger(chain=...)` carries on a chain from another logger's
   `chain_tip`; `Limit.saved_usage()` / `restore_usage()` and
   `Breaker.saved_trouble()` / `restore_trouble()` carry counts into a later

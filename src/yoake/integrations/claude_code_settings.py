@@ -1,4 +1,5 @@
-"""Adds yoake's hooks to a Claude Code settings file, and takes them out.
+"""Adds yoake's hooks to a Claude Code settings file, and takes them out,
+and writes the starter policy `yoake install claude-code` begins with.
 
 Only hooks whose command runs `yoake hook claude-code` are touched; the
 rest of the file, other hooks included, is kept as it was.
@@ -8,6 +9,7 @@ from __future__ import annotations
 
 import json
 import os
+from importlib import resources
 from pathlib import Path
 from typing import Any
 
@@ -116,3 +118,16 @@ def _write(path: Path, settings: dict[str, Any]) -> None:
     tmp = path.with_name(f".{path.name}.{os.getpid()}.tmp")
     tmp.write_text(json.dumps(settings, indent=2) + "\n", encoding="utf-8")
     tmp.replace(path)
+
+
+def write_starter_policy(path: Path) -> bool:
+    """Write yoake's starter policy for Claude Code to `path`, unless there's
+    already a file there. Returns whether it wrote one."""
+    text = resources.files("yoake").joinpath("starter_policy.yaml").read_text(encoding="utf-8")
+    path.parent.mkdir(parents=True, exist_ok=True)
+    try:
+        with path.open("x", encoding="utf-8") as f:
+            f.write(text)
+    except FileExistsError:
+        return False
+    return True

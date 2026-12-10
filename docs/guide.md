@@ -38,16 +38,27 @@ This adds yoake to Claude Code's hooks in `~/.claude/settings.json`. In
 Claude Code sessions started after that, every tool call (Bash commands,
 file reads and edits, web fetches, MCP tools) is checked against
 `~/.yoake/policy.yaml` before it runs, and recorded in
-`~/.yoake/audit.jsonl` along with whether it completed or failed. Until
-there's a policy file nothing is blocked; calls are only recorded. Then:
+`~/.yoake/audit.jsonl` along with whether it completed or failed. Then:
 
 ```bash
 yoake digest --since 8h
 ```
 
+If there's no `~/.yoake/policy.yaml` yet, install writes a starter one
+([starter_policy.yaml](../src/yoake/starter_policy.yaml)). It blocks two
+things nobody means to do: force-pushing main or master, and `rm -r` on
+`/` or your home folder. It also watches, in [shadow mode](#shadow-mode),
+for reads and writes of secrets files (`.env`, SSH and AWS keys), piping
+`curl` into a shell, and publishing or deploying (`npm publish`,
+`terraform apply`, ...). Those calls go ahead, and the digest lists them
+under what the policy would have done. Delete a rule's `shadow: true` to
+enforce it. Install never overwrites a policy that's already there, and
+with `--policy` or `--dashboard-url` it doesn't write one. Without any
+policy file, every call is allowed and recorded.
+
 Rules use Claude Code's tool names: `Bash`, `Read`, `Edit`, `Write`,
 `WebFetch` and so on, and `mcp__<server>__<tool>` for MCP tools. A Bash
-call's command is its `command` arg:
+call's command is its `command` arg. A policy of your own might be:
 
 ```yaml
 # ~/.yoake/policy.yaml

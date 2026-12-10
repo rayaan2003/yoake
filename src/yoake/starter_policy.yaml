@@ -1,0 +1,87 @@
+# yoake's starter policy for Claude Code, written by `yoake install
+# claude-code`. It's yours to edit; yoake won't overwrite it.
+#
+# Rules are checked in order and the first match decides; anything no rule
+# matches is allowed. Tool names are Claude Code's (Bash, Read, Edit, Write,
+# WebFetch, mcp__<server>__<tool>), and a Bash call's command is its
+# `command` arg. Every call is recorded either way: see `yoake digest`.
+#
+# `shadow: true` means a rule is only watching: the call goes ahead and the
+# digest lists it under what the policy would have done. Delete that line
+# to enforce the rule. Patterns are Python regexes, matched anywhere in the
+# arg. More in https://github.com/rayaan2003/yoake/blob/master/docs/guide.md
+
+rules:
+  # Enforced from the start: nobody means to do these.
+
+  - name: no-force-push-main
+    tool: Bash
+    action: block
+    reason: force-pushing main or master rewrites shared history
+    condition:
+      type: arg_matches_regex
+      arg: command
+      # --force, -f or +main to main/master; --force-with-lease is fine.
+      pattern: '\bgit\s+push\b(?=.*(?:\s(?:--force|-f)(?=\s|$)|\s\+(?:main|master)(?=$|[\s;&|])))(?=.*(?:\s|\+|:|refs/heads/)(?:main|master)(?=$|[\s;&|]))'
+
+  - name: no-rm-rf-home-or-root
+    tool: Bash
+    action: block
+    reason: that deletes your whole home folder or disk
+    condition:
+      type: arg_matches_regex
+      arg: command
+      # rm -r on /, ~, $HOME or /*; anything inside them (rm -rf ~/x/build) is fine.
+      pattern: '\brm\s+(?:-\S+\s+)*(?:-[a-zA-Z]*[rR][a-zA-Z]*|--recursive)\s+(?:-\S+\s+)*(?:/|~|\$HOME|\$\{HOME\})/?\*?(?=$|[\s;&|])'
+
+  # Watching: these catch real mistakes but also harmless calls, so they
+  # only log until you turn them on.
+
+  - name: secrets-files
+    tool: "*"
+    action: block
+    shadow: true
+    reason: reads or writes a secrets file
+    condition:
+      type: arg_matches_regex
+      arg: file_path
+      # .env files (not .env.example), SSH/AWS/GPG folders, private keys.
+      pattern: '(?:^|/)(?:\.env(?:\.(?!example$|sample$|template$)[\w.-]+)?|id_(?:rsa|dsa|ecdsa|ed25519)|[^/]+\.(?:pem|key|p12|pfx)|\.netrc|\.pypirc)$|(?:^|/)\.(?:ssh|aws|gnupg)/'
+
+  - name: secrets-in-shell
+    tool: Bash
+    action: block
+    shadow: true
+    reason: touches a secrets file from the shell
+    condition:
+      type: arg_matches_regex
+      arg: command
+      pattern: '(?:^|[\s''"=/<])\.env(?:\.(?!example\b|sample\b|template\b)[\w.-]+)?(?=$|[\s''";|&)])|\bid_(?:rsa|dsa|ecdsa|ed25519)\b|(?:^|[\s''"=~/])\.(?:ssh|aws|gnupg)/|\b[\w.-]+\.(?:pem|p12|pfx)\b'
+
+  - name: pipe-to-shell
+    tool: Bash
+    action: block
+    shadow: true
+    reason: runs a script straight from the internet
+    condition:
+      type: arg_matches_regex
+      arg: command
+      # curl ... | sh, wget ... | sudo bash, bash <(curl ...)
+      pattern: '\b(?:curl|wget)\b[^|]*\|\s*(?:sudo\s+)?(?:ba|z|da)?sh\b|\b(?:ba|z)?sh\s+<\(\s*(?:curl|wget)\b'
+
+  - name: publish-or-deploy
+    tool: Bash
+    action: approve
+    shadow: true
+    reason: publishes or deploys
+    condition:
+      type: arg_matches_regex
+      arg: command
+      pattern: '\b(?:npm|pnpm|yarn)\s+publish\b|\b(?:twine\s+upload|cargo\s+publish|poetry\s+publish|uv\s+publish|docker\s+push|gh\s+release\s+create)\b|\bterraform\s+(?:apply|destroy)\b|\bkubectl\s+(?:apply|delete)\b'
+
+# Stops the session's tool calls after repeated trouble, until `yoake
+# resume`. Off here because every failed Bash command counts, including a
+# red test run or a grep that finds nothing.
+# breaker:
+#   trip_after: 10
+#   within: 10m

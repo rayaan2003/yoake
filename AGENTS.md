@@ -65,6 +65,7 @@ src/yoake/                the package (PyPI and import: `yoake`)
                               per-session state in a locked file
     claude_code_settings.py   adds/removes yoake's hooks in Claude Code's settings
   file_lock.py              an exclusive lock on a file across processes
+  starter_policy.yaml       the policy `yoake install claude-code` starts people on
   mcp_proxy.py              stdio MCP proxy: checks tools/call, relays the rest
   cli.py                    the `yoake` command (`install`, `hook`, `mcp-proxy`,
                             `verify-audit`, `digest`, `stop`, `resume`)
