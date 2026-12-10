@@ -7,6 +7,30 @@ follows [Keep a Changelog](https://keepachangelog.com/).
 
 ### Added
 
+- **`yoake install claude-code`** puts every tool call Claude Code makes
+  through yoake: Bash, file reads and edits, web fetches and MCP tools,
+  which the MCP proxy can't see. It adds PreToolUse, PostToolUse,
+  PostToolUseFailure and SessionEnd hooks to `~/.claude/settings.json`
+  (`--scope local` for `.claude/settings.local.json`) that run
+  `yoake hook claude-code` from the Python yoake is installed in, keeping
+  every other hook and setting; running it again replaces them and
+  `yoake uninstall claude-code` removes them. The policy is
+  `~/.yoake/policy.yaml` (or `--policy`); with none, calls are only
+  recorded. Blocked calls are denied with the reason. `approve` rules
+  bring up Claude Code's own permission prompt and are logged `asked`,
+  then `approved` when the call runs or `denied` if the session ends
+  without it; `--approval slack`, `dashboard` or `deny` decide them
+  instead. Failures are recorded with Claude Code's error, including a
+  Bash command's exit code. A call yoake can't check is blocked: the
+  PreToolUse hook is set to fail closed. Each session is one hash chain,
+  and limits and the breaker count per session, through a locked state
+  file per session under `~/.yoake/claude-code/`, removed when it ends.
+- `AuditLogger(chain=...)` carries on a chain from another logger's
+  `chain_tip`; `Limit.saved_usage()` / `restore_usage()` and
+  `Breaker.saved_trouble()` / `restore_trouble()` carry counts into a later
+  process; `guard.evaluate_call()` evaluates a call in two steps for
+  callers that get the approval answer another way; `audit.jsonl_sink()` is
+  public.
 - **`yoake stop [REASON]` and `yoake resume`.** `stop` writes
   `~/.yoake/STOP` (or `$YOAKE_STOP_FILE`); while it exists, every agent and
   MCP proxy using yoake on the machine blocks every tool call, before any
@@ -42,6 +66,8 @@ follows [Keep a Changelog](https://keepachangelog.com/).
 ### Changed
 
 - `yoake digest --since` rejects a zero or negative duration.
+- The digest shows a denied or failed call's args from its `asked` event
+  when the decision itself was logged without them.
 - The website is redesigned: a Roman statue working at a laptop, printed
   in purple halftone by a WebGL shader that ripples under the cursor, with
   the Claude, OpenAI and Gemini marks floating over the laptop; then one

@@ -43,6 +43,19 @@ class Breaker:
             f"in {duration_text(self.within)}"
         )
 
+    def saved_trouble(self) -> list[float]:
+        """Wall-clock times of the trouble counted so far, for
+        `restore_trouble()` in a later process."""
+        offset = time.time() - time.monotonic()
+        with self._lock:
+            return [when + offset for when in self._times]
+
+    def restore_trouble(self, saved: list[float]) -> None:
+        # Wall-clock for the same reason as Limit.restore_usage().
+        offset = time.monotonic() - time.time()
+        with self._lock:
+            self._times = deque(sorted(when + offset for when in saved))
+
     def observe(self, event: AuditEvent) -> None:
         if event.action not in _TROUBLE:
             return

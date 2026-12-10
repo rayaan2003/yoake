@@ -44,7 +44,17 @@ class AuditEvent:
 Sink = Callable[[AuditEvent], None]
 
 
-def _jsonl_sink(path: Path) -> Sink:
+@dataclass(frozen=True)
+class ChainTip:
+    """Where an AuditLogger's hash chain has got to, so a logger in a later
+    process can carry the same chain on."""
+
+    chain_id: str
+    next_seq: int
+    last_hash: str
+
+
+def jsonl_sink(path: Path) -> Sink:
     lock = threading.Lock()
 
     def write(event: AuditEvent) -> None:
@@ -67,6 +77,9 @@ class AuditLogger:
 
     `watch(fn)` calls fn with every event after it's recorded; the breaker
     uses it to see failed calls, which only the audit log hears about.
+
+    chain: carry on a chain another logger started (its `chain_tip`),
+    rather than starting a new one.
     """
 
     def __init__(
@@ -76,17 +89,23 @@ class AuditLogger:
         sink: Sink | None = None,
         *,
         redact_args: bool = True,
+        chain: ChainTip | None = None,
     ):
         self.session_id = session_id or str(uuid.uuid4())
-        self.sink = sink or _jsonl_sink(Path(log_path))
+        self.sink = sink or jsonl_sink(Path(log_path))
         self.redact_args = redact_args
         # Its own id, not session_id: callers choose session ids, and two
         # loggers sharing one would otherwise look like a broken chain.
-        self.chain_id = str(uuid.uuid4())
-        self._seq = 0
-        self._last_hash = ""
+        self.chain_id = chain.chain_id if chain else str(uuid.uuid4())
+        self._seq = chain.next_seq if chain else 0
+        self._last_hash = chain.last_hash if chain else ""
         self._lock = threading.Lock()
         self._watchers: list[Callable[[AuditEvent], None]] = []
+
+    @property
+    def chain_tip(self) -> ChainTip:
+        with self._lock:
+            return ChainTip(self.chain_id, self._seq, self._last_hash)
 
     def watch(self, fn: Callable[[AuditEvent], None]) -> None:
         with self._lock:

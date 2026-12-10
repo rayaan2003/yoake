@@ -57,7 +57,7 @@ def evaluate_and_record(
     string, etc. — differs per framework, so that decision is left to the
     caller. Async callers use `evaluate_and_record_async()`.
     """
-    request, settle = _evaluate(tool_name, args, policy=policy, audit=audit, call_id=call_id)
+    request, settle = evaluate_call(tool_name, args, policy=policy, audit=audit, call_id=call_id)
     return settle(approval_handler.request_approval(request) if request else None)
 
 
@@ -75,7 +75,7 @@ async def evaluate_and_record_async(
     Approval handlers block until a human answers, so the wait runs on a
     worker thread and other tool calls on the loop keep going.
     """
-    request, settle = _evaluate(tool_name, args, policy=policy, audit=audit, call_id=call_id)
+    request, settle = evaluate_call(tool_name, args, policy=policy, audit=audit, call_id=call_id)
     if request is None:
         return settle(None)
     loop = asyncio.get_running_loop()
@@ -89,17 +89,19 @@ async def evaluate_and_record_async(
 _approval_waits = ThreadPoolExecutor(max_workers=32, thread_name_prefix="yoake-approval")
 
 
-def _evaluate(
+def evaluate_call(
     tool_name: str,
     args: dict[str, Any],
     *,
     policy: PolicyEngine,
     audit: AuditLogger,
-    call_id: str | None,
+    call_id: str | None = None,
 ) -> tuple[ApprovalRequest | None, Callable[[ApprovalDecision | None], tuple[bool, str]]]:
-    """Evaluate policy and return the approval request it needs (None if it
-    needs none) and a function that records and returns the final outcome
-    once the caller has the approval decision."""
+    """`evaluate_and_record()` in two steps, for callers that don't get the
+    approval answer from an ApprovalHandler. Returns the approval request
+    the call needs (None if it needs none) and `settle(answer)`, which
+    records and returns the final outcome. A caller that never learns the
+    answer records what it does know itself and doesn't call `settle`."""
     call_id = call_id or str(uuid.uuid4())
     if policy.breaker is not None and not policy.shadow:
         audit.watch(policy.breaker.observe)

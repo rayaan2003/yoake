@@ -82,6 +82,21 @@ class Limit:
         # by sending one; NaN would compare as under any cap.
         return abs(value) if math.isfinite(value) else None
 
+    def saved_usage(self) -> list[tuple[float, float]]:
+        """(wall-clock time, amount) for each call in the window, for
+        `restore_usage()` in a later process."""
+        offset = time.time() - _clock()
+        with _lock:
+            self._used_since(_clock() - self.per)
+            return [(when + offset, amount) for when, amount in self._used]
+
+    def restore_usage(self, saved: list[tuple[float, float]]) -> None:
+        # Saved as wall-clock times: the monotonic clock restarts from zero
+        # at boot, so a saved monotonic time could sit in the window forever.
+        offset = _clock() - time.time()
+        with _lock:
+            self._used = deque(sorted((when + offset, amount) for when, amount in saved))
+
     def _used_since(self, start: float) -> float:
         while self._used and self._used[0][0] <= start:
             self._used.popleft()

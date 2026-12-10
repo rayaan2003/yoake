@@ -61,9 +61,13 @@ src/yoake/                the package (PyPI and import: `yoake`)
     langgraph.py              guarded_tool_node()
     openai_agents.py          guarded_tools()
     claude_agent_sdk.py       guarded_hooks(), guarded_can_use_tool()
+    claude_code.py            handle_hook(): Claude Code's hook events, with
+                              per-session state in a locked file
+    claude_code_settings.py   adds/removes yoake's hooks in Claude Code's settings
+  file_lock.py              an exclusive lock on a file across processes
   mcp_proxy.py              stdio MCP proxy: checks tools/call, relays the rest
-  cli.py                    the `yoake` command (`mcp-proxy`, `verify-audit`, `digest`,
-                            `stop`, `resume`)
+  cli.py                    the `yoake` command (`install`, `hook`, `mcp-proxy`,
+                            `verify-audit`, `digest`, `stop`, `resume`)
 tests/                    pytest suite, one file per module — framework tests
                           run against the real installed package, never a mock
   e2e/                      SDK against a running dashboard + Postgres; skipped

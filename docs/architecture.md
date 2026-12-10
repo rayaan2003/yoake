@@ -6,14 +6,17 @@ How yoake is put together and why. For what's planned, see
 ## Request path
 
 Everything that decides whether a tool call runs happens in the agent's own
-process, or in the MCP proxy's when there's no agent code to wrap. The
-dashboard is optional and only ever sees the result.
+process, in the MCP proxy's when there's no agent code to wrap, or in a
+hook process Claude Code starts for each call. The dashboard is optional
+and only ever sees the result.
 
 ```
-agent framework calls a tool          MCP client sends tools/call
-        │                                     │
-        ▼                                     ▼
-integrations/<framework>.py         mcp_proxy.py (yoake mcp-proxy)
+agent framework     MCP client sends     Claude Code runs a hook
+calls a tool        tools/call           (yoake hook claude-code)
+        │                 │                       │
+        ▼                 ▼                       ▼
+integrations/      mcp_proxy.py          integrations/claude_code.py
+<framework>.py                           loads the session's state file
         │
         ▼
 guard.evaluate_and_record()         the one enforcement core
@@ -52,9 +55,10 @@ dashboard/  Next.js + Postgres: audit log, approval queue, policy editor
 | `approval/` | `ApprovalHandler` interface, console handler, `slack.py` |
 | `scanning.py` | regex PII/secrets detectors, `contains_pii` condition |
 | `dashboard.py` | HTTP client for `dashboard/`: audit sink, approval handler, policy fetch |
-| `integrations/` | agent-framework adapters only |
+| `integrations/` | agent-framework adapters; `claude_code.py` handles Claude Code's hook events and `claude_code_settings.py` installs the hooks |
+| `file_lock.py` | an exclusive lock on a file across processes, for Claude Code's per-session state |
 | `mcp_proxy.py` | stdio MCP proxy that checks `tools/call` and relays everything else |
-| `cli.py` | the `yoake` command (`mcp-proxy`, `verify-audit`, `digest`, `stop`, `resume`) |
+| `cli.py` | the `yoake` command (`install`, `hook`, `mcp-proxy`, `verify-audit`, `digest`, `stop`, `resume`) |
 
 ### Where new things go
 
@@ -146,7 +150,9 @@ so it can be recomputed from the file). The chain covers the redacted args,
 since those are what's stored. Chains are keyed on their own id because
 callers choose session ids and several processes append to one file
 (`~/.yoake/audit.jsonl` behind several MCP proxies); a chain per session
-would need cross-process locking. `record()` holds a lock through the sink
+would need cross-process locking. Claude Code's hooks are the exception:
+they do lock, and carry one chain through a session's hook processes by
+passing its `ChainTip` on. `record()` holds a lock through the sink
 call so the file is in `seq` order. A plain hash, not an HMAC: no key to
 manage, and it catches edits and gaps by anyone who doesn't recompute the
 chain. What a file can't show (a rewrite with recomputed hashes, or a
@@ -255,6 +261,37 @@ request's `_meta`) without the proxy needing to change. Its rules:
   `approve` rule means asking again.
 - The terminal can't approve: stdin is the MCP connection. Approvals go to
   Slack or the dashboard, or are denied.
+
+**Claude Code goes through hooks, with state in a file per session.**
+The MCP proxy only sees MCP tools, and the damage in a coding agent is
+mostly done through Bash and file edits. Claude Code's PreToolUse hook sees
+every tool. Its rules:
+
+- Claude Code starts a **new process for every hook call**, but the hash
+  chain's position, limit usage and the breaker's count are otherwise
+  kept in memory. They're kept in a state file per session instead, and
+  each hook holds a lock on it while it works, because Claude Code runs
+  the hooks of parallel tool calls at once. Holding it through a Slack or
+  dashboard approval holds up the session's other calls; the alternative,
+  letting go and settling the call in a second locked step, would mean
+  reloading the chain and limits under a decision already half-recorded.
+- Counts are saved as **wall-clock times**, since the monotonic clock
+  restarts at boot.
+- **Per session, not per machine**: the same scope a process has in the
+  other integrations, and one session going wrong doesn't trip the
+  breaker for every other one.
+- **Fails closed**: the PreToolUse hook is installed with
+  `onFailure: "block"`, since Claude Code otherwise lets a call through
+  when its hook crashes or times out, and yoake answers "deny" for any
+  error it catches itself. It runs from the absolute path of the Python
+  yoake is installed in, so it doesn't depend on Claude Code's `PATH`.
+- An allowed call gets **no opinion** rather than "allow", which would
+  skip Claude Code's own permission prompt.
+- `approve` rules default to Claude Code's **own prompt**, the natural
+  place to answer when someone is at the terminal. The hook never learns
+  the answer, so the call is logged `asked`, and its outcome settles it:
+  `approved` when PostToolUse arrives, `denied` at SessionEnd if it never
+  did. The limit usage an asked call took isn't given back if it's denied.
 
 **Scanning is regex, not ML.** No model download or spaCy dependency, fast
 enough to run on every call. It catches the common, costly leaks and has a

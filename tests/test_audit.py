@@ -1,5 +1,6 @@
 from yoake import Action, AuditLogger, PolicyEngine, Rule, contains_pii, guard
 from yoake.audit import AuditEvent
+from yoake.audit_chain import verify_audit_log
 from yoake.guard import BlockedByPolicy
 
 
@@ -79,3 +80,15 @@ def test_caller_args_dict_is_not_mutated():
     args = {"q": "123-45-6789", "nested": {"e": "a.b@example.com"}}
     audit.record("lookup", args, "allowed", "ok")
     assert args == {"q": "123-45-6789", "nested": {"e": "a.b@example.com"}}
+
+
+def test_a_logger_can_carry_on_another_loggers_chain(tmp_path):
+    log = tmp_path / "audit.jsonl"
+    first = AuditLogger(log_path=str(log), session_id="s1")
+    first.record("read", {}, "allowed", "")
+
+    second = AuditLogger(log_path=str(log), session_id="s1", chain=first.chain_tip)
+    second.record("read", {}, "allowed", "")
+
+    report = verify_audit_log(log)
+    assert (report.breaks, report.events, report.chains) == ([], 2, 1)

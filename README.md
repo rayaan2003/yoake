@@ -64,7 +64,14 @@ another way isn't in the record.
 
 ## Quick start
 
-Wrap a Python tool:
+Put every tool call Claude Code makes through yoake (Bash, file edits,
+MCP tools, all of it):
+
+```bash
+yoake install claude-code
+```
+
+Or wrap a Python tool:
 
 ```python
 from yoake import Action, PolicyEngine, Rule, guard
@@ -91,12 +98,13 @@ yoake digest --since 8h
 And if something looks wrong, `yoake stop` blocks every tool call until
 `yoake resume`.
 
-Works with LangGraph, the OpenAI Agents SDK, the Claude Agent SDK, plain
-Python functions and any MCP client.
+Works with Claude Code, LangGraph, the OpenAI Agents SDK, the Claude Agent
+SDK, plain Python functions and any MCP client.
 
 ## Docs
 
-- [Guide](https://github.com/rayaan2003/yoake/blob/master/docs/guide.md): [MCP proxy](https://github.com/rayaan2003/yoake/blob/master/docs/guide.md#mcp-proxy),
+- [Guide](https://github.com/rayaan2003/yoake/blob/master/docs/guide.md): [Claude Code](https://github.com/rayaan2003/yoake/blob/master/docs/guide.md#claude-code),
+  [MCP proxy](https://github.com/rayaan2003/yoake/blob/master/docs/guide.md#mcp-proxy),
   [policies](https://github.com/rayaan2003/yoake/blob/master/docs/guide.md#policies),
   [frameworks](https://github.com/rayaan2003/yoake/blob/master/docs/guide.md#frameworks),
   [approvals](https://github.com/rayaan2003/yoake/blob/master/docs/guide.md#approvals),

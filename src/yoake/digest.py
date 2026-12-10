@@ -88,9 +88,14 @@ def read_events(path: str | Path) -> list[dict[str, Any]]:
 def summarize(events: Iterable[dict[str, Any]], since: float, until: float) -> Digest:
     """Digest of the events with `since <= timestamp < until`."""
     events = sorted(events, key=lambda e: e["timestamp"])
-    # `failed` events are logged without args, so take them from the call's
-    # decision, which may be before the window.
-    args_by_call = {e.get("call_id"): e.get("args") for e in events if e["action"] in _DECISIONS}
+    # `failed` events are logged without args, and so is a `denied` for a
+    # call left to Claude Code's prompt; take them from the call's decision
+    # or `asked` event, which may be before the window.
+    args_by_call = {
+        e.get("call_id"): e["args"]
+        for e in events
+        if (e["action"] in _DECISIONS or e["action"] == "asked") and e.get("args")
+    }
 
     counts: Counter[str] = Counter()
     tools: Counter[str] = Counter()
