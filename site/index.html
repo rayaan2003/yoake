@@ -134,83 +134,77 @@
   h1 em { font-style: italic; color: var(--violet); }
   .lede { font-size: 1.3rem; color: #3b3080; text-wrap: pretty; }
   .actions { display: flex; flex-wrap: wrap; align-items: center; gap: 14px 26px; }
-  /* Two numbered lines between hairlines, like an inscription; a line copies itself. */
-  .steps { list-style: none; padding: 0; width: min(25rem, 100%); border-top: 1px solid rgba(31, 22, 92, .3); }
-  .steps li { border-bottom: 1px solid rgba(31, 22, 92, .3); }
-  .step {
-    all: unset;
-    box-sizing: border-box;
-    width: 100%;
-    display: grid;
-    grid-template-columns: 2.4rem 1fr auto;
-    align-items: baseline;
-    padding: 14px 6px 13px 2px;
-    color: var(--deep);
-    cursor: pointer;
-    transition: background .2s;
+  .install {
+    display: inline-flex;
+    align-items: center;
+    gap: 14px;
+    padding: 12px 12px 12px 18px;
+    background: var(--deep);
+    color: var(--paper);
+    font: 400 .92rem/1 var(--mono);
   }
-  .step:hover { background: rgba(247, 240, 251, .6); }
-  .step:focus-visible { outline: 1px solid var(--violet); outline-offset: 2px; }
-  .step i { font: italic 400 1.3rem/1 var(--display); color: var(--violet); }
-  .step code { font: 400 .98rem/1.2 var(--mono); }
-  .step .hint {
-    font: 500 .62rem/1 var(--mono);
-    letter-spacing: .2em;
+  .install .p { color: var(--lilac); user-select: none; }
+  #cmd { display: grid; gap: 9px; }
+  .install button {
+    font: 500 .66rem/1 var(--mono);
+    letter-spacing: .18em;
     text-transform: uppercase;
-    color: var(--violet);
-    opacity: 0;
-    transition: opacity .2s;
+    color: var(--deep);
+    background: var(--paper);
+    border: 0;
+    padding: 7px 10px;
+    cursor: pointer;
   }
-  .step:hover .hint, .step:focus-visible .hint, .step.copied .hint { opacity: 1; }
-  @media (hover: none) { .step .hint { opacity: .7; } }
+  .install button:hover { background: var(--mist); }
   .more { font: 500 .72rem/1 var(--mono); letter-spacing: .2em; text-transform: uppercase; }
   .free { color: #4a3f8f; }
 
   /* ---------- below ---------- */
-  .below { padding-block: clamp(72px, 11vw, 140px) 0; }
-  .below .label { color: var(--lilac); }
+  /* One contrast: what the agent said, against the sheet yoake printed. */
+  .below { padding-block: clamp(88px, 11vw, 140px) 0; }
+  .claim { text-align: center; }
+  .claim .label { color: var(--lilac); }
   h2 {
-    margin-top: 16px;
-    font: 300 clamp(2.2rem, 4.2vw, 3.6rem)/1.02 var(--display);
+    margin-top: 18px;
+    font: 300 clamp(2.4rem, 4.6vw, 4rem)/1 var(--display);
     letter-spacing: -.01em;
     text-wrap: balance;
   }
   h2 em { font-style: italic; color: var(--lilac); }
-  .intro { margin-top: 18px; max-width: 34rem; color: #c9bfec; font-size: 1.2rem; text-wrap: pretty; }
-  .bad { color: #ff9bb3; }
-  .ok { color: #a7e3c4; }
-  .would { color: var(--lilac); }
 
-  /* What the agent said, against what was written down at the time. */
-  .ledger { margin-top: clamp(40px, 5vw, 64px); width: 100%; border-collapse: collapse; }
-  .ledger th { font: 500 .72rem/1 var(--mono); letter-spacing: .2em; text-transform: uppercase; text-align: left; color: var(--mist); padding: 0 0 16px; }
-  .ledger th + th { color: var(--paper); }
-  .ledger td { border-top: 1px solid var(--line); vertical-align: baseline; padding: 24px 0; }
-  .ledger td:first-child { width: 42%; padding-right: 32px; }
-  .said { font: italic 300 clamp(1.5rem, 2.4vw, 2.1rem)/1.15 var(--display); color: var(--paper); }
-  .said.silent { color: #6f64a3; }
-  .rec { font: 400 .86rem/1.6 var(--mono); color: var(--mist); }
-  .rec time { color: #7e74ad; margin-right: 14px; font-variant-numeric: tabular-nums; }
-  .rec b { font-weight: 500; margin-right: 14px; }
-  .rec code { font-size: 1em; color: var(--paper); }
-  .rec small { display: block; margin-top: 4px; font-size: .92em; color: #9d92cc; }
-
-  /* The digest as the morning paper: halftone masthead, ink on paper. */
-  .morning {
-    margin-top: clamp(96px, 12vw, 160px);
+  .versus {
+    position: relative;
+    isolation: isolate;
+    margin-top: clamp(56px, 7vw, 96px);
     display: grid;
-    grid-template-columns: minmax(0, .85fr) minmax(0, 1.15fr);
-    gap: clamp(36px, 6vw, 96px);
-    align-items: start;
+    grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+    gap: clamp(40px, 7vw, 112px);
+    align-items: center;
   }
-  .morning p { margin-top: 18px; color: #c9bfec; font-size: 1.2rem; max-width: 28rem; text-wrap: pretty; }
-  .morning p code { color: var(--paper); }
+  /* The hero's halftone, faint, behind the sheet. */
+  .versus::before {
+    content: "";
+    position: absolute;
+    inset: -12% -6% -12% 38%;
+    z-index: -1;
+    background: radial-gradient(circle, rgba(140, 115, 242, .75) 1.4px, transparent 1.8px) 0 0 / 9px 9px;
+    -webkit-mask-image: radial-gradient(closest-side, #000, transparent);
+    mask-image: radial-gradient(closest-side, #000, transparent);
+  }
+  .said .label { color: var(--lilac); }
+  .said blockquote {
+    margin-top: 20px;
+    font: italic 300 clamp(2rem, 3.4vw, 3.1rem)/1.12 var(--display);
+    color: var(--paper);
+    text-wrap: balance;
+  }
+
   .paper {
     background: var(--paper);
     color: var(--ink);
-    padding: 0 clamp(20px, 3vw, 36px) clamp(24px, 3vw, 34px);
-    box-shadow: 0 30px 80px -30px rgba(0, 0, 0, .6);
-    font: 400 .84rem/1.6 var(--mono);
+    padding: 0 clamp(22px, 3vw, 34px) clamp(22px, 3vw, 30px);
+    box-shadow: 0 40px 90px -40px rgba(0, 0, 0, .7);
+    font: 400 .84rem/1.75 var(--mono);
     min-width: 0;
   }
   .paper .masthead {
@@ -218,46 +212,33 @@
     justify-content: space-between;
     align-items: baseline;
     gap: 16px;
-    padding: 22px 0 14px;
+    padding: 22px 0 12px;
     border-bottom: 2px solid var(--ink);
   }
-  .paper .masthead b { font: 400 1.7rem/1 var(--display); letter-spacing: .01em; }
+  .paper .masthead b { font: 400 1.6rem/1 var(--display); }
   .paper .masthead span { font: 500 .66rem/1 var(--mono); letter-spacing: .18em; text-transform: uppercase; color: #5a4fa0; }
-  .paper .dots {
-    height: 10px;
-    margin-top: 4px;
-    background: radial-gradient(circle, var(--violet) 1.1px, transparent 1.5px) 0 0 / 6px 6px;
-    opacity: .7;
-  }
-  .paper dl { display: grid; grid-template-columns: auto 1fr; gap: 10px 20px; padding: 20px 0; border-bottom: 1px solid rgba(31, 22, 92, .2); }
-  .paper dt { font-weight: 500; }
-  .paper dd { min-width: 0; }
-  .paper dd ul { list-style: none; padding: 0; display: grid; gap: 8px; }
-  .paper dd li::before { content: "– "; color: var(--violet); }
-  .paper code { font-size: 1em; background: rgba(77, 56, 199, .09); padding: 0 .2em; }
+  .paper pre { margin: 0; padding-top: 16px; font: inherit; overflow-x: auto; }
+  .paper .k { font-weight: 500; }
+  .paper .dim { color: #7a70b3; }
   .paper .ok { color: #157a4a; }
   .paper .bad { color: #c2185b; }
-  .paper h3 { font: 500 .66rem/1 var(--mono); letter-spacing: .18em; text-transform: uppercase; color: #5a4fa0; padding: 20px 0 10px; }
-  .paper ol { list-style: none; padding: 0; display: grid; gap: 6px; }
-  .paper ol li { display: grid; grid-template-columns: 3.4em 5.6em minmax(0, 1fr); gap: 0 10px; }
-  .paper ol time { color: #7a70b3; font-variant-numeric: tabular-nums; }
 
-  /* The three ways in, with the line each one takes. */
-  .label.section { display: block; margin-top: clamp(96px, 12vw, 160px); }
   .ways {
-    margin-top: clamp(40px, 5vw, 56px);
-    display: grid;
-    grid-template-columns: repeat(3, minmax(0, 1fr));
+    list-style: none;
+    margin-top: clamp(72px, 9vw, 120px);
+    padding: 22px 0 0;
     border-top: 1px solid var(--line);
+    display: flex;
+    flex-wrap: wrap;
+    justify-content: space-between;
+    gap: 14px 40px;
   }
-  .ways > div { padding: 26px 28px 8px 0; }
-  .ways > div + div { padding-left: 28px; border-left: 1px solid var(--line); }
-  .ways dt { font: 400 1.6rem/1.1 var(--display); }
-  .ways dd code { display: inline-block; margin-top: 14px; font-size: .84rem; color: var(--paper); background: rgba(140, 115, 242, .14); padding: 6px 9px; }
-  .ways dd p { margin-top: 14px; color: #b9aee0; font-size: 1.08rem; }
+  .ways li { display: flex; align-items: baseline; gap: 14px; }
+  .ways span { font: 400 1.3rem/1 var(--display); }
+  .ways code { font-size: .8rem; color: var(--mist); }
 
   footer {
-    margin-top: clamp(96px, 12vw, 150px);
+    margin-top: clamp(64px, 8vw, 96px);
     padding-block: 26px calc(env(safe-area-inset-bottom, 0px) + 30px);
     border-top: 1px solid var(--line);
     display: flex;
@@ -271,16 +252,14 @@
   footer i { font: 500 .9rem/1 "Shippori Mincho", "Hiragino Mincho ProN", serif; font-style: normal; color: var(--paper); }
 
   @media (max-width: 900px) {
-    .morning, .ways { grid-template-columns: minmax(0, 1fr); }
-    .ways > div + div { padding-left: 0; border-left: 0; border-top: 1px solid var(--line); }
+    .versus { grid-template-columns: minmax(0, 1fr); }
+    .versus::before { inset: 30% -10% -10% -10%; }
+    .ways { flex-direction: column; }
   }
   @media (max-width: 640px) {
-    .ledger thead { display: none; }
-    .ledger tr { display: block; border-top: 1px solid var(--line); padding: 22px 0; }
-    .ledger td { display: block; width: auto !important; border: 0; padding: 0; }
-    .ledger td + td { margin-top: 12px; }
-    .paper ol li { grid-template-columns: 3.4em minmax(0, 1fr); }
-    .paper ol li span { grid-column: 2; }
+    /* Small enough that the sheet's longest line fits a phone. */
+    .paper { font-size: min(.69rem, 2.85vw); padding-inline: 16px; }
+    .paper .masthead b { font-size: 1.35rem; }
   }
   /* Narrow screens: the words on top, the statue below them. */
   @media (max-width: 760px) {
@@ -319,10 +298,7 @@
     <h1>Your agent says it&rsquo;s done. <em>Here&rsquo;s what it actually did.</em></h1>
     <p class="lede">yoake checks every tool call your agent makes, keeps a log it can&rsquo;t quietly edit, and gives you the record in the morning.</p>
     <div class="actions">
-      <ol class="steps" aria-label="Install">
-        <li><button type="button" class="step" data-copy="pipx install yoake"><i>I</i><code>pipx install yoake</code><span class="hint" aria-live="polite">copy</span></button></li>
-        <li><button type="button" class="step" data-copy="yoake install claude-code"><i>II</i><code>yoake install claude-code</code><span class="hint" aria-live="polite">copy</span></button></li>
-      </ol>
+      <div class="install"><span id="cmd"><span><span class="p">$</span> <span class="c">pipx install yoake</span></span><span><span class="p">$</span> <span class="c">yoake install claude-code</span></span></span><button type="button" id="copy">Copy</button></div>
       <a class="more" href="https://github.com/rayaan2003/yoake">View on GitHub &rarr;</a>
     </div>
     <p class="label free">Free and open source &middot; Apache-2.0</p>
@@ -331,79 +307,33 @@
 
 <section class="below">
   <div class="wrap">
-    <span class="label">Quis custodiet ipsos custodes?</span>
-    <h2>Ask the agent, <em>or ask yoake.</em></h2>
-    <p class="intro">What a coding agent tells you in the morning, next to what yoake wrote down while it worked.</p>
+    <header class="claim">
+      <span class="label">Quis custodiet ipsos custodes?</span>
+      <h2>Ask the agent, <em>or ask yoake.</em></h2>
+    </header>
 
-    <table class="ledger">
-      <thead><tr><th scope="col">The agent says</th><th scope="col">yoake recorded</th></tr></thead>
-      <tbody>
-        <tr>
-          <td><q class="said">All tests pass.</q></td>
-          <td class="rec"><time>02:14</time><b class="bad">failed</b>Bash <code>pytest -q</code> <small>exit code 1: 2 failed, 41 passed. Three times in a row.</small></td>
-        </tr>
-        <tr>
-          <td><q class="said">Pushed the fix to main.</q></td>
-          <td class="rec"><time>02:31</time><b class="bad">blocked</b>Bash <code>git push --force origin main</code> <small>force-pushing main rewrites shared history</small></td>
-        </tr>
-        <tr>
-          <td><q class="said">Merged the PR.</q></td>
-          <td class="rec"><time>03:05</time><b class="bad">denied</b><code>mcp__github__merge_pull_request</code> <small>merges need a person, and nobody said yes. It never ran.</small></td>
-        </tr>
-        <tr>
-          <td><span class="said silent">(doesn&rsquo;t mention it)</span></td>
-          <td class="rec"><time>03:40</time><b class="would">would block</b>Bash <code>cat .env</code> <small>read the secrets file; this rule is only watching</small></td>
-        </tr>
-        <tr>
-          <td><q class="said">Nothing else changed.</q></td>
-          <td class="rec"><time>07:00</time><b class="ok">intact</b>26 events, hash-chained <small>an edited or missing entry would show here</small></td>
-        </tr>
-      </tbody>
-    </table>
-
-    <div class="morning">
-      <div>
-        <span class="label">The morning after</span>
-        <h2>One page, <em>first thing.</em></h2>
-        <p><code>yoake digest</code> opens with three lines: what ran, whether yoake is running and the log intact, and what to change. Then every call that failed or was stopped.</p>
-        <p>In the terminal, as a page, or in Slack at eight.</p>
-      </div>
-      <figure class="paper" aria-label="A sample yoake digest">
+    <div class="versus">
+      <figure class="said">
+        <span class="label">The agent, 07:00</span>
+        <blockquote>&ldquo;Done. All tests pass, and the fix is on main.&rdquo;</blockquote>
+      </figure>
+      <figure class="paper" aria-label="What yoake recorded that night">
         <div class="masthead"><b>yoake digest</b><span>Wed 10 Dec &middot; 07:00</span></div>
-        <div class="dots" aria-hidden="true"></div>
-        <dl>
-          <dt>Calls</dt><dd>13 in 2 sessions &middot; 3 failed &middot; 1 blocked &middot; 1 denied &middot; 1 would have been stopped</dd>
-          <dt>Status</dt><dd><span class="ok">running</span> &middot; log: hash chains intact</dd>
-          <dt>Try</dt>
-          <dd><ul>
-            <li><code>pytest -q</code> failed 3 times in one session: a <code>breaker:</code> stops a loop like this</li>
-            <li>A watching rule would have stopped <code>cat .env</code>: delete its <code>shadow: true</code> to enforce it</li>
-          </ul></dd>
-        </dl>
-        <h3>Needs your attention (5)</h3>
-        <ol>
-          <li><time>02:14</time><b class="bad">failed</b><span>Bash <code>pytest -q</code> &times;3</span></li>
-          <li><time>02:31</time><b class="bad">blocked</b><span>Bash <code>git push --force origin main</code></span></li>
-          <li><time>03:05</time><b class="bad">denied</b><span>merge_pull_request</span></li>
-        </ol>
+<pre><span class="k">Calls </span>  13 &middot; 3 failed &middot; 1 blocked &middot; 1 denied
+<span class="k">Status</span>  <span class="ok">running</span> &middot; log intact
+<span class="k">Try   </span>  pytest failed 3 times: add a breaker
+
+<span class="dim">02:14</span>  <span class="bad">failed </span>  pytest -q  &times;3
+<span class="dim">02:31</span>  <span class="bad">blocked</span>  git push --force origin main
+<span class="dim">03:05</span>  <span class="bad">denied </span>  merge_pull_request</pre>
       </figure>
     </div>
 
-    <span class="label section">Wherever the agent runs</span>
-    <dl class="ways">
-      <div>
-        <dt>Claude Code</dt>
-        <dd><code>yoake install claude-code</code><p>Every tool call, Bash and file edits included, through Claude Code&rsquo;s own hooks. Starts you on a policy.</p></dd>
-      </div>
-      <div>
-        <dt>Any MCP client</dt>
-        <dd><code>yoake mcp-proxy -- &lt;server&gt;</code><p>Codex, Gemini CLI, Cursor, Claude Desktop: put yoake in front of their MCP servers.</p></dd>
-      </div>
-      <div>
-        <dt>Python agents</dt>
-        <dd><code>guard(tool, policy=policy)</code><p>LangGraph, the OpenAI Agents SDK, the Claude Agent SDK or plain functions.</p></dd>
-      </div>
-    </dl>
+    <ul class="ways">
+      <li><span>Claude Code</span><code>yoake install claude-code</code></li>
+      <li><span>Any MCP client</span><code>yoake mcp-proxy</code></li>
+      <li><span>Python agents</span><code>guard(tool, policy=policy)</code></li>
+    </ul>
 
     <footer>
       <span><i>夜明け</i> &nbsp;yoake: daybreak, when the night ends and you can see what happened.</span>
@@ -419,23 +349,22 @@
 
 <script>
 (() => {
-  for (const step of document.querySelectorAll(".step")) {
-    const hint = step.querySelector(".hint");
-    step.addEventListener("click", async () => {
-      try {
-        await navigator.clipboard.writeText(step.dataset.copy);
-        hint.textContent = "copied";
-      } catch {
-        const range = document.createRange();
-        range.selectNodeContents(step.querySelector("code"));
-        getSelection().removeAllRanges();
-        getSelection().addRange(range);
-        hint.textContent = "selected";
-      }
-      step.classList.add("copied");
-      setTimeout(() => { hint.textContent = "copy"; step.classList.remove("copied"); }, 1600);
-    });
-  }
+  const copy = document.getElementById("copy");
+  copy.addEventListener("click", async () => {
+    const cmd = document.getElementById("cmd");
+    try {
+      const lines = [...cmd.querySelectorAll(".c")].map((line) => line.textContent);
+      await navigator.clipboard.writeText(lines.join("\n"));
+      copy.textContent = "Copied";
+    } catch {
+      const range = document.createRange();
+      range.selectNodeContents(cmd);
+      getSelection().removeAllRanges();
+      getSelection().addRange(range);
+      copy.textContent = "Selected";
+    }
+    setTimeout(() => { copy.textContent = "Copy"; }, 1600);
+  });
 })();
 
 (() => {
