@@ -5,14 +5,17 @@ from __future__ import annotations
 import argparse
 import asyncio
 import functools
+import json
 import os
+import shlex
+import sys
 import time
 from collections.abc import Sequence
 from pathlib import Path
 from typing import Any
 
 from yoake.approval import ApprovalHandler, AutoDenyHandler
-from yoake.audit import AuditLogger
+from yoake.audit import AuditLogger, Sink, jsonl_sink
 from yoake.audit_chain import ChainFinding, verify_audit_log
 from yoake.config import PolicyConfigError, load_policy_from_yaml
 from yoake.policy import PolicyEngine
@@ -32,40 +35,15 @@ def main(argv: Sequence[str] | None = None) -> int:
         ),
         epilog="example: yoake mcp-proxy --policy policy.yaml -- npx -y some-mcp-server",
     )
-    proxy.add_argument("--policy", type=Path, help="YAML policy file")
-    proxy.add_argument(
-        "--audit-log",
-        type=Path,
-        default=DEFAULT_AUDIT_LOG,
-        help="JSONL audit log (default: ~/.yoake/audit.jsonl)",
-    )
-    proxy.add_argument(
-        "--dashboard-url",
-        help=(
-            "send audit events to this dashboard instead of --audit-log, and load the "
-            "policy from it when --policy is omitted. API key: $YOAKE_DASHBOARD_API_KEY"
-        ),
-    )
-    proxy.add_argument(
-        "--approval",
-        choices=["deny", "slack", "dashboard"],
-        default="deny",
-        help=(
+    _add_enforcement_options(
+        proxy,
+        policy_help="YAML policy file",
+        approvals=["deny", "slack", "dashboard"],
+        default_approval="deny",
+        approval_help=(
             "who decides `approve` rules (default: deny them). The terminal can't "
             "prompt here: stdin is the MCP connection."
         ),
-    )
-    proxy.add_argument("--slack-channel", help="channel for --approval slack ($SLACK_BOT_TOKEN)")
-    proxy.add_argument(
-        "--slack-approver",
-        action="append",
-        metavar="USER_ID",
-        help="Slack user id allowed to decide; repeat for several (default: anyone)",
-    )
-    proxy.add_argument(
-        "--redact-approval-args",
-        action="store_true",
-        help="mask PII/secrets in the args shown to Slack or dashboard reviewers",
     )
     proxy.add_argument("server", nargs=argparse.REMAINDER, help="-- then the MCP server command")
 
@@ -145,7 +123,46 @@ def main(argv: Sequence[str] | None = None) -> int:
         description="Remove the stop file.",
     )
 
+    hook = commands.add_parser(
+        "hook",
+        help="handle one hook event from an agent (`yoake install` sets this up)",
+        description=(
+            "Read a hook event on stdin, check or record the tool call, and answer "
+            "on stdout. Claude Code runs this; you don't need to."
+        ),
+    )
+    hook.add_argument("agent", choices=["claude-code"])
+    _add_enforcement_options(hook, **_HOOK_OPTIONS)
+
+    install = commands.add_parser(
+        "install",
+        help="put every tool call an agent makes through yoake",
+        description=(
+            "Add yoake to Claude Code's hooks, so every tool call (Bash, file edits, "
+            "MCP tools, ...) is checked against the policy and recorded. Running it "
+            "again replaces yoake's hooks with the new options."
+        ),
+        epilog="example: yoake install claude-code --policy ~/.yoake/policy.yaml",
+    )
+    install.add_argument("agent", choices=["claude-code"])
+    install.add_argument("--scope", **_SCOPE)
+    _add_enforcement_options(install, **_HOOK_OPTIONS)
+
+    uninstall = commands.add_parser(
+        "uninstall",
+        help="take yoake back out of an agent's hooks",
+        description="Remove yoake's hooks from Claude Code's settings, and nothing else.",
+    )
+    uninstall.add_argument("agent", choices=["claude-code"])
+    uninstall.add_argument("--scope", **_SCOPE)
+
     args = parser.parse_args(argv)
+    if args.command == "hook":
+        return _hook(args)
+    if args.command == "install":
+        return _install(parser, args)
+    if args.command == "uninstall":
+        return _uninstall(parser, args.scope)
     if args.command == "stop":
         return _stop(parser, args.reason)
     if args.command == "resume":
@@ -161,7 +178,7 @@ def main(argv: Sequence[str] | None = None) -> int:
 
     try:
         policy = _policy(args)
-        audit = _audit(args)
+        audit = AuditLogger(sink=_sink(args))
         handler = _approval_handler(args)
     except (PolicyConfigError, OSError, ValueError, ImportError) as e:
         parser.error(str(e))
@@ -169,6 +186,159 @@ def main(argv: Sequence[str] | None = None) -> int:
     from yoake.mcp_proxy import run_proxy
 
     return asyncio.run(run_proxy(server, policy=policy, audit=audit, approval_handler=handler))
+
+
+_HOOK_OPTIONS: dict[str, Any] = {
+    "policy_help": (
+        "YAML policy file (default: ~/.yoake/policy.yaml if there is one; with no "
+        "policy every call is allowed and recorded)"
+    ),
+    "approvals": ["ask", "deny", "slack", "dashboard"],
+    "default_approval": "ask",
+    "approval_help": "who decides `approve` rules (default: ask in Claude Code's own prompt)",
+}
+
+_SCOPE: dict[str, Any] = {
+    "choices": ["user", "local"],
+    "default": "user",
+    "help": (
+        "user: every project, in ~/.claude/settings.json (default). local: this "
+        "project, for you only, in .claude/settings.local.json"
+    ),
+}
+
+
+def _add_enforcement_options(
+    parser: argparse.ArgumentParser,
+    *,
+    policy_help: str,
+    approvals: list[str],
+    default_approval: str,
+    approval_help: str,
+) -> None:
+    parser.add_argument("--policy", type=Path, help=policy_help)
+    parser.add_argument(
+        "--audit-log",
+        type=Path,
+        default=DEFAULT_AUDIT_LOG,
+        help="JSONL audit log (default: ~/.yoake/audit.jsonl)",
+    )
+    parser.add_argument(
+        "--dashboard-url",
+        help=(
+            "send audit events to this dashboard instead of --audit-log, and load the "
+            "policy from it when --policy is omitted. API key: $YOAKE_DASHBOARD_API_KEY"
+        ),
+    )
+    parser.add_argument(
+        "--approval", choices=approvals, default=default_approval, help=approval_help
+    )
+    parser.add_argument("--slack-channel", help="channel for --approval slack ($SLACK_BOT_TOKEN)")
+    parser.add_argument(
+        "--slack-approver",
+        action="append",
+        metavar="USER_ID",
+        help="Slack user id allowed to decide; repeat for several (default: anyone)",
+    )
+    parser.add_argument(
+        "--redact-approval-args",
+        action="store_true",
+        help="mask PII/secrets in the args shown to Slack or dashboard reviewers",
+    )
+
+
+def _hook(args: argparse.Namespace) -> int:
+    from yoake.integrations.claude_code import deny, handle_hook
+
+    try:
+        event = json.load(sys.stdin)
+        if not isinstance(event, dict):
+            raise ValueError("not a JSON object")
+    except ValueError as e:
+        # Exit 2 is how a hook blocks a tool call without answering in JSON.
+        print(f"yoake: can't read the hook event: {e}", file=sys.stderr)
+        return 2
+    try:
+        output = handle_hook(
+            event,
+            policy=_policy(args, fall_back=True),
+            sink=_sink(args),
+            approval_handler=None if args.approval == "ask" else _approval_handler(args),
+            state_dir=Path.home() / ".yoake" / "claude-code",
+        )
+    # Whatever went wrong, a tool call yoake couldn't check mustn't run.
+    except Exception as e:
+        if event.get("hook_event_name") != "PreToolUse":
+            print(f"yoake: {type(e).__name__}: {e}", file=sys.stderr)
+            return 1
+        output = deny(f"yoake couldn't check this call, so it's blocked: {e}")
+    print(json.dumps(output))
+    return 0
+
+
+def _install(parser: argparse.ArgumentParser, args: argparse.Namespace) -> int:
+    from yoake.integrations.claude_code_settings import install, settings_path
+
+    try:
+        _check_approval_options(args)
+        if args.policy:
+            load_policy_from_yaml(args.policy)
+        path = settings_path(args.scope, Path.cwd())
+        # Long enough for a Slack or dashboard reviewer, who has 5 minutes
+        # by default; otherwise short, so a stuck hook doesn't stall the session.
+        timeout = 600 if args.approval in ("slack", "dashboard") else 30
+        install(path, shlex.join(_hook_argv(args)), timeout)
+    except (PolicyConfigError, OSError, ValueError) as e:
+        parser.error(str(e))
+
+    if args.dashboard_url:
+        policy = args.policy or "the dashboard's"
+        log = args.dashboard_url
+    else:
+        default = _default_policy()
+        policy = args.policy or (
+            default if default.exists() else f"none yet, so nothing is blocked ({default})"
+        )
+        log = args.audit_log
+    print(f"Added yoake's hooks to {path}.")
+    print("Every tool call in new Claude Code sessions now goes through yoake.")
+    print(f"  policy:    {policy}")
+    print(f"  audit log: {log}")
+    print("See what happened with `yoake digest`; undo with `yoake uninstall claude-code`.")
+    return 0
+
+
+def _hook_argv(args: argparse.Namespace) -> list[str]:
+    # The interpreter yoake is installed in, so the hook doesn't depend on
+    # which `yoake` is first on Claude Code's PATH, or on any being there.
+    argv = [sys.executable, "-m", "yoake", "hook", "claude-code"]
+    if args.policy:
+        argv += ["--policy", str(args.policy.resolve())]
+    if args.audit_log != DEFAULT_AUDIT_LOG:
+        argv += ["--audit-log", str(args.audit_log.resolve())]
+    if args.dashboard_url:
+        argv += ["--dashboard-url", args.dashboard_url]
+    if args.approval != "ask":
+        argv += ["--approval", args.approval]
+    if args.slack_channel:
+        argv += ["--slack-channel", args.slack_channel]
+    for user in args.slack_approver or []:
+        argv += ["--slack-approver", user]
+    if args.redact_approval_args:
+        argv.append("--redact-approval-args")
+    return argv
+
+
+def _uninstall(parser: argparse.ArgumentParser, scope: str) -> int:
+    from yoake.integrations.claude_code_settings import settings_path, uninstall
+
+    path = settings_path(scope, Path.cwd())
+    try:
+        removed = uninstall(path)
+    except (OSError, ValueError) as e:
+        parser.error(str(e))
+    print(f"Removed yoake's hooks from {path}." if removed else f"No yoake hooks in {path}.")
+    return 0
 
 
 def _verify_audit(parser: argparse.ArgumentParser, log: Path, dashboard_url: str | None) -> int:
@@ -284,30 +454,42 @@ def _count(n: int, noun: str) -> str:
     return f"{n} {noun}{'' if n == 1 else 's'}"
 
 
-def _policy(args: argparse.Namespace) -> PolicyEngine:
+def _policy(args: argparse.Namespace, *, fall_back: bool = False) -> PolicyEngine:
     if args.policy:
         return load_policy_from_yaml(args.policy)
     if args.dashboard_url:
         from yoake.dashboard import load_policy_from_dashboard
 
         return load_policy_from_dashboard(args.dashboard_url, _env("YOAKE_DASHBOARD_API_KEY"))
+    if fall_back:
+        default = _default_policy()
+        return load_policy_from_yaml(default) if default.exists() else PolicyEngine()
     raise ValueError("give a policy: --policy FILE, or --dashboard-url to use the dashboard's")
 
 
-def _audit(args: argparse.Namespace) -> AuditLogger:
+def _default_policy() -> Path:
+    return Path.home() / ".yoake" / "policy.yaml"
+
+
+def _sink(args: argparse.Namespace) -> Sink:
     if args.dashboard_url:
         from yoake.dashboard import dashboard_audit_sink
 
-        sink = dashboard_audit_sink(args.dashboard_url, _env("YOAKE_DASHBOARD_API_KEY"))
-        return AuditLogger(sink=sink)
+        return dashboard_audit_sink(args.dashboard_url, _env("YOAKE_DASHBOARD_API_KEY"))
     args.audit_log.parent.mkdir(parents=True, exist_ok=True)
-    return AuditLogger(log_path=str(args.audit_log))
+    return jsonl_sink(args.audit_log)
+
+
+def _check_approval_options(args: argparse.Namespace) -> None:
+    if args.approval == "slack" and not args.slack_channel:
+        raise ValueError("--approval slack needs --slack-channel")
+    if args.approval == "dashboard" and not args.dashboard_url:
+        raise ValueError("--approval dashboard needs --dashboard-url")
 
 
 def _approval_handler(args: argparse.Namespace) -> ApprovalHandler:
+    _check_approval_options(args)
     if args.approval == "slack":
-        if not args.slack_channel:
-            raise ValueError("--approval slack needs --slack-channel")
         from yoake.approval.slack import SlackApprovalHandler
 
         return SlackApprovalHandler(
@@ -317,8 +499,6 @@ def _approval_handler(args: argparse.Namespace) -> ApprovalHandler:
             redact_args=args.redact_approval_args,
         )
     if args.approval == "dashboard":
-        if not args.dashboard_url:
-            raise ValueError("--approval dashboard needs --dashboard-url")
         from yoake.dashboard import DashboardApprovalHandler
 
         return DashboardApprovalHandler(

@@ -10,24 +10,36 @@ going wrong while nobody is watching.
 
 ## Next
 
-1. **OpenClaw plugin** — a TypeScript plugin on its `before_tool_call`
+1. **"Says done, but isn't"** — compare what the agent says at the end of
+   a Claude Code session (the Stop hook's `last_assistant_message`) with
+   the log: "all tests pass" after a failed `pytest`, or "done" with calls
+   still blocked. Flag those sessions at the top of the digest. Pattern
+   matching against the log, no model call.
+2. **Receipts on pull requests** — when an agent opens a PR, comment with
+   what it ran in that session: failures, blocked calls, and whether the
+   log's hash chain is intact.
+3. **OpenClaw plugin** — a TypeScript plugin on its `before_tool_call`
    hook, so always-on agents get yoake with one install.
 
 ## Later
 
-1. **Remote stop** — stop and resume from Slack or the dashboard, and post
+1. **More coding agents** — Codex CLI and Gemini CLI through their hooks,
+   the way Claude Code works; a Claude Code plugin as another way to
+   install; and a project-scope install (`.claude/settings.json`) a team
+   can commit, which needs paths that work on every clone.
+2. **Remote stop** — stop and resume from Slack or the dashboard, and post
    to Slack when the breaker trips. Stopping one agent rather than all, and
    ending a Claude Agent SDK session outright rather than only blocking its
    tools.
-2. **Multi-user dashboard** — projects, per-project API keys, roles, and
+3. **Multi-user dashboard** — projects, per-project API keys, roles, and
    named reviewers on approvals; SSO after that.
-3. **Policy hot-reload** from the dashboard without restarting the agent
+4. **Policy hot-reload** from the dashboard without restarting the agent
    (or the MCP proxy).
-4. **MCP proxy over HTTP** — Streamable HTTP transport for remote MCP
+5. **MCP proxy over HTTP** — Streamable HTTP transport for remote MCP
    servers, alongside stdio; and one approval per multi-round
    (`input_required`) tool call instead of one per round.
-5. **TypeScript SDK.**
-6. **Whole-chain deletion check** — `verify-audit --dashboard-url` can't
+6. **TypeScript SDK.**
+7. **Whole-chain deletion check** — `verify-audit --dashboard-url` can't
    notice a chain deleted entirely from the local log, since nothing left
    names it; list the dashboard's chains for a time range to close that.
 
@@ -61,3 +73,5 @@ going wrong while nobody is watching.
   window.
 - `yoake stop` / `yoake resume`, and a breaker that stops everything after
   too many blocked, denied or failed calls.
+- `yoake install claude-code`: every Claude Code tool call through yoake,
+  via its hooks.

@@ -8,7 +8,7 @@ from yoake.approval import ApprovalDecision, ApprovalHandler, AutoDenyHandler
 from yoake.audit import AuditEvent
 from yoake.config import PolicyConfigError, policy_from_yaml_string
 from yoake.guard import BlockedByPolicy
-from yoake.limits import duration_text, parse_duration
+from yoake.limits import duration_text, parse_duration, reserve
 
 HOUR = 3600.0
 
@@ -265,3 +265,23 @@ def test_limits_apply_to_async_tools(clock):
             await call("b@x.com")
 
     asyncio.run(run())
+
+
+def test_saved_usage_outlives_a_reboot(clock, monkeypatch):
+    """Saved with wall-clock times: the monotonic clock starts again from
+    zero at boot, and the usage has to carry on from where it was."""
+    wall = [50_000.0]
+    monkeypatch.setattr("yoake.limits.time.time", lambda: wall[0])
+    limit = Limit("send", max=1, per=HOUR)
+    reserve([limit], "send", {})
+    saved = limit.saved_usage()
+
+    clock[0] = 5.0
+    wall[0] += 60
+    after_reboot = Limit("send", max=1, per=HOUR)
+    after_reboot.restore_usage(saved)
+    assert reserve([after_reboot], "send", {}).exceeded is not None
+
+    clock[0] += HOUR
+    wall[0] += HOUR
+    assert reserve([after_reboot], "send", {}).exceeded is None

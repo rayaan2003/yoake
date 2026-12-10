@@ -1,6 +1,6 @@
 # Guide
 
-Everything past the [README](../README.md): the SDK, the MCP proxy, policies,
+Everything past the [README](../README.md): Claude Code, the SDK, the MCP proxy, policies,
 framework adapters, approvals, the audit log, the digest, scanning and the
 dashboard. How it's built is in [architecture.md](architecture.md).
 
@@ -21,10 +21,97 @@ or `openai-agents`, `claude-agent-sdk`, `slack`).
 
 | You have | Use | Code changes |
 |---|---|---|
+| Claude Code | [`yoake install claude-code`](#claude-code) | none, one command |
 | A Python agent (LangGraph, OpenAI Agents SDK, Claude Agent SDK, plain functions) | the [SDK](#python-sdk) | one wrapper |
 | An MCP client (Claude Desktop, Cursor, Claude Code) and its MCP servers | the [MCP proxy](#mcp-proxy) | none, it's config |
 
-Both use the same YAML policies, approvals and audit log.
+All of them use the same YAML policies, approvals and audit log.
+
+## Claude Code
+
+```bash
+pip install yoake
+yoake install claude-code
+```
+
+This adds yoake to Claude Code's hooks in `~/.claude/settings.json`. In
+Claude Code sessions started after that, every tool call (Bash commands,
+file reads and edits, web fetches, MCP tools) is checked against
+`~/.yoake/policy.yaml` before it runs, and recorded in
+`~/.yoake/audit.jsonl` along with whether it completed or failed. Until
+there's a policy file nothing is blocked; calls are only recorded. Then:
+
+```bash
+yoake digest --since 8h
+```
+
+Rules use Claude Code's tool names: `Bash`, `Read`, `Edit`, `Write`,
+`WebFetch` and so on, and `mcp__<server>__<tool>` for MCP tools. A Bash
+call's command is its `command` arg:
+
+```yaml
+# ~/.yoake/policy.yaml
+rules:
+  - tool: Bash
+    action: block
+    reason: no force-pushing
+    condition:
+      type: arg_matches_regex
+      arg: command
+      pattern: "git push .*--force"
+  - tool: Bash
+    action: approve
+    reason: deploys need a person
+    condition:
+      type: arg_matches_regex
+      arg: command
+      pattern: "^(kubectl|terraform) "
+  - tool: "mcp__github__merge_*"
+    action: approve
+    reason: merges need a person
+limits:
+  - tool: WebFetch
+    max_calls: 50
+    per: 1h
+breaker:
+  trip_after: 5
+  within: 10m
+```
+
+Claude gets a blocked call's reason ("Blocked by yoake policy: no
+force-pushing") and carries on from there. An `approve` rule brings up
+Claude Code's own permission prompt with yoake's reason. Claude Code
+doesn't tell yoake the answer, so the log shows the call as `asked`, then
+`approved` once it runs, or `denied` if the session ends without it
+having run. Headless `claude -p` runs can't show the prompt; for those,
+and for anything nobody is watching, use `--approval slack` or
+`--approval dashboard`. The Slack token or dashboard key then has to be in
+the environment Claude Code runs in.
+
+| `yoake install claude-code` flag | |
+|---|---|
+| `--scope local` | this project only, for you (`.claude/settings.local.json`) |
+| `--policy FILE` | instead of `~/.yoake/policy.yaml` |
+| `--approval deny` | deny `approve` rules instead of asking; or `slack` / `dashboard`, with the same flags as the [MCP proxy](#mcp-proxy) |
+| `--audit-log FILE`, `--dashboard-url URL` | as for the MCP proxy |
+
+Running it again replaces yoake's hooks with the new options, and
+`yoake uninstall claude-code` takes them out. Other hooks in the
+settings file are left alone.
+
+If yoake can't check a call, because the policy doesn't parse or the hook
+crashed or timed out, the call is blocked rather than let through. The
+hooks run yoake from the Python it was installed in, whatever is on
+Claude Code's `PATH`, so install it somewhere that stays put (`pipx
+install yoake` works well) and run `yoake install claude-code` again
+after moving it.
+
+Each session is one hash chain in the log, and limits and the breaker
+count per session. Claude Code runs every hook in a new process, so
+these counts live in a small state file per session under
+`~/.yoake/claude-code/`, deleted when the session ends. A hook takes
+about 60 ms. While a Slack or dashboard approval is waiting, the
+session's other tool calls wait with it.
 
 ## Python SDK
 
@@ -534,8 +621,9 @@ dashboard doesn't hold up tool calls. Setup and deployment:
 - `yoake stop` and the breaker stop every agent on the machine; there's
   no stopping just one yet. They block tool calls; the agent can still
   call its model.
-- Limits are counted per process and reset when it restarts, so an agent
-  that keeps crashing and restarting gets a fresh budget each time.
+- Limits are counted per process (per session in Claude Code) and reset
+  when it restarts, so an agent that keeps crashing and restarting gets a
+  fresh budget each time.
 
 - The dashboard has one shared login and one API key; there are no users
   or projects yet.
