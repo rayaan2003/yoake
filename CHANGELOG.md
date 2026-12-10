@@ -91,6 +91,14 @@ follows [Keep a Changelog](https://keepachangelog.com/).
   Bash command's exit code, then its output) under its call, up to four
   lines, instead of starting the second line at the margin. The HTML
   digest keeps the line breaks.
+- The website below the hero is redone. The comparison table is now what
+  a coding agent says in the morning ("All tests pass.") next to what
+  yoake recorded at the time (`failed  Bash pytest -q`); the digest is a
+  printed sheet leading with the new summary; and "works with" is the
+  three ways in (Claude Code, any MCP client, Python) with the command for
+  each. The install box is two numbered lines that each copy on click,
+  and on phones the statue now sits below the words instead of behind
+  them.
 - The README and website lead with `yoake install claude-code` (installed
   with pipx, since the hooks run from wherever yoake is installed), and
   their sample digests now come from a Claude Code session run through the
