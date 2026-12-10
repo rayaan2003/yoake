@@ -170,7 +170,7 @@ def test_digest_since_leaves_out_older_events(tmp_path, capsys):
     log.write_text(json.dumps(lines[0]) + "\n")
 
     assert cli.main(["digest", str(log), "--since", "2h"]) == 0
-    assert "No tool calls in this period." in capsys.readouterr().out
+    assert "none in this period" in capsys.readouterr().out
     assert cli.main(["digest", str(log), "--since", "1d"]) == 0
     assert "drop_table" in capsys.readouterr().out
 

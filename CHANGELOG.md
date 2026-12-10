@@ -35,6 +35,15 @@ follows [Keep a Changelog](https://keepachangelog.com/).
   existing policy. Every rule is tested against the commands it should
   catch and harmless ones it mustn't (`--force-with-lease`,
   `rm -rf ./build`, `.env.example`).
+- **The digest opens with a summary**: a Calls line (totals, and what
+  shadow rules would have stopped), a Status line (running or stopped by
+  `yoake stop` or the breaker, and whether the log is intact) and up to
+  three suggestions worked out from the log: a call that failed three or
+  more times in one session, unanswered approvals, shadow rules that would
+  have stepped in, and a log where no rule matched anything. The same
+  summary leads the Slack message and the HTML page. It replaces the
+  separate "Log integrity" line. Cost isn't in it: yoake sees tool calls,
+  not model usage.
 - `AuditLogger(chain=...)` carries on a chain from another logger's
   `chain_tip`; `Limit.saved_usage()` / `restore_usage()` and
   `Breaker.saved_trouble()` / `restore_trouble()` carry counts into a later
