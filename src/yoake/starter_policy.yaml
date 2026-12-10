@@ -79,9 +79,9 @@ rules:
       arg: command
       pattern: '\b(?:npm|pnpm|yarn)\s+publish\b|\b(?:twine\s+upload|cargo\s+publish|poetry\s+publish|uv\s+publish|docker\s+push|gh\s+release\s+create)\b|\bterraform\s+(?:apply|destroy)\b|\bkubectl\s+(?:apply|delete)\b'
 
-# Stops the session's tool calls after repeated trouble, until `yoake
-# resume`. Off here because every failed Bash command counts, including a
-# red test run or a grep that finds nothing.
+# Stops every tool call on this machine after this many blocked or denied
+# calls, until `yoake resume`: an agent that keeps trying what the rules
+# refuse. Calls that ran and failed don't count.
 # breaker:
 #   trip_after: 10
 #   within: 10m

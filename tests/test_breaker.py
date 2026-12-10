@@ -7,13 +7,17 @@ from yoake.guard import BlockedByPolicy
 from yoake.stop import current_stop, resume, stop
 
 
-def flaky(fail: bool = False) -> str:
+def flaky(fail: bool = False, refuse: bool = False) -> str:
     if fail:
         raise RuntimeError("boom")
     return "ok"
 
 
+REFUSE = Rule("flaky", Action.BLOCK, condition=lambda a: a.get("refuse", False), reason="no")
+
+
 def _guarded(policy: PolicyEngine):
+    policy.rules.insert(0, REFUSE)
     return guard(flaky, policy=policy, audit=AuditLogger(sink=lambda e: None))
 
 
@@ -26,11 +30,11 @@ def clock(monkeypatch):
 
 def _trouble(call, times: int) -> None:
     for _ in range(times):
-        with pytest.raises((BlockedByPolicy, RuntimeError)):
-            call(fail=True)
+        with pytest.raises(BlockedByPolicy):
+            call(refuse=True)
 
 
-def test_trips_after_enough_failures_and_stays_tripped(clock):
+def test_trips_after_enough_blocked_calls_and_stays_tripped(clock):
     policy = PolicyEngine(breaker=Breaker(trip_after=3, within=600))
     call = _guarded(policy)
 
@@ -39,9 +43,9 @@ def test_trips_after_enough_failures_and_stays_tripped(clock):
     _trouble(call, 1)
     stopped = current_stop()
     assert stopped is not None
-    assert (stopped.by, stopped.reason) == ("breaker", "3 blocked, denied or failed calls in 10m")
+    assert (stopped.by, stopped.reason) == ("breaker", "3 blocked or denied calls in 10m")
 
-    with pytest.raises(BlockedByPolicy, match="stopped: 3 blocked, denied or failed calls"):
+    with pytest.raises(BlockedByPolicy, match="stopped: 3 blocked or denied calls"):
         call()
     assert current_stop() == stopped, "calls blocked by the stop mustn't trip it again"
 
@@ -49,7 +53,16 @@ def test_trips_after_enough_failures_and_stays_tripped(clock):
     assert call() == "ok"
 
 
-def test_blocked_and_denied_calls_count_too(clock):
+def test_calls_that_ran_and_failed_dont_count(clock):
+    """Failing and retrying is how an agent debugs."""
+    call = _guarded(PolicyEngine(breaker=Breaker(trip_after=2, within=600)))
+    for _ in range(5):
+        with pytest.raises(RuntimeError, match="boom"):
+            call(fail=True)
+    assert current_stop() is None
+
+
+def test_denied_calls_count_too(clock):
     policy = PolicyEngine(
         rules=[
             Rule("*", Action.BLOCK, condition=lambda a: a["fail"] == "block"),
@@ -98,16 +111,19 @@ def test_a_manual_stop_isnt_replaced_by_the_breaker(clock):
 def test_shadow_mode_turns_the_breaker_off(clock):
     policy = PolicyEngine(breaker=Breaker(trip_after=1, within=600), shadow=True)
     call = _guarded(policy)
-    _trouble(call, 3)
+    for _ in range(3):
+        assert call(refuse=True) == "ok"  # would_block, not enforced
     assert current_stop() is None
 
 
-def test_a_stop_file_it_cant_write_doesnt_fail_the_call(clock, stop_file, caplog):
+def test_a_stop_file_it_cant_write_is_logged_and_the_call_stays_blocked(
+    clock, stop_file, caplog
+):
     stop_file.parent.write_text("a file where the directory should be")
     policy = PolicyEngine(breaker=Breaker(trip_after=1, within=600))
     call = _guarded(policy)
-    with pytest.raises(RuntimeError, match="boom"):  # the tool's own error, not the breaker's
-        call(fail=True)
+    with pytest.raises(BlockedByPolicy, match="no"):
+        call(refuse=True)
     assert "couldn't write the stop file" in caplog.text
 
 

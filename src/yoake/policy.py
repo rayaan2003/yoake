@@ -107,8 +107,8 @@ class PolicyEngine:
     yoake.limits). `evaluate()` doesn't apply them; `evaluate_and_record()`
     does, since they count calls that actually run.
 
-    breaker: stops every tool call after too many blocked, denied or failed
-    ones (see yoake.breaker). Applied by `evaluate_and_record()`.
+    breaker: stops every tool call after too many blocked or denied ones
+    (see yoake.breaker). Applied by `evaluate_and_record()`.
 
     shadow: if True, nothing is enforced — every rule, limit and the default
     action behave as shadow rules (see `Rule.shadow`), so every call is

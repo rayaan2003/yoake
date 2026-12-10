@@ -11,110 +11,168 @@
 [![Python](https://img.shields.io/pypi/pyversions/yoake.svg)](https://pypi.org/project/yoake/)
 [![License](https://img.shields.io/badge/license-Apache%202.0-blue.svg)](LICENSE)
 
-**Your agent says it's done. yoake shows what it actually did.**
 
-yoake (夜明け, "daybreak") records every tool call your AI agent makes,
-from outside the agent. Leave an agent running overnight, then read what
-ran, what failed and what got stopped:
+**Require approval from selected Slack users before your Python agent runs
+a tool, and record the decision and what happened when it ran.**
 
-```
-$ yoake digest
-
-Calls   13 in 2 sessions · 3 failed · 1 blocked · 1 denied · 1 would have been stopped
-Status  running · log: hash chains intact (26 events, 2 chains)
-Try     - Bash `pytest -q` failed 3 times in session a41c: a `breaker:` in the policy
-          stops a loop like this
-        - A watching rule would have stopped 1 call (touches a secrets file from the
-          shell): delete its `shadow: true` to enforce it, or narrow it if they were
-          fine
-
-Needs your attention (5)
-  Dec 10 02:14  failed       Bash  {"command": "pytest -q"}
-                Exit code 1
-                2 failed, 41 passed
-  ...
-  Dec 10 02:31  blocked      Bash  {"command": "git push origin main --force"}
-                force-pushing main or master rewrites shared history
-  Dec 10 03:05  denied       mcp__github__merge_pull_request  {"pull_number": 42}
-                merges need a person (by claude-code)
-```
-
-```bash
-pipx install yoake
-yoake install claude-code
-```
-
-## How it works
-
-1. **It checks the call.** Each tool call meets your policy before it
-   runs: allowed, blocked, or held until a person approves it, in
-   Claude Code's own prompt, in Slack or on the dashboard.
-2. **It writes it down.** The call and its outcome go into a hash-chained
-   log, with PII and secrets masked, so an edited or missing entry shows up.
-3. **It tells you in the morning.** `yoake digest` opens with a short
-   summary and what to change, then the blocked, denied and failed calls,
-   in your terminal, a Slack channel or an HTML page.
-
-## Ask the agent, or ask yoake
-
-| | Ask the agent | Ask yoake |
-|---|---|---|
-| Source | Its own memory of the run | A log written at every call |
-| Failures | Can say "done" when it isn't | Completed or failed, as recorded |
-| Stopped calls | Often left out | All listed, with the reason |
-| Many agents | Ask each one | One report |
-| After the session | Nothing left to ask | The log is still there |
-| Edits | No way to tell | The hash chain shows them ([limits](https://github.com/rayaan2003/yoake/blob/master/docs/guide.md#audit-log)) |
-
-yoake sees the tool calls routed through it. Anything an agent does
-another way isn't in the record.
-
-## Quick start
-
-Put every tool call Claude Code makes through yoake (Bash, file edits,
-MCP tools, all of it):
-
-```bash
-pipx install yoake    # somewhere that stays put: the hooks run from it
-yoake install claude-code
-```
-
-It starts you on a policy in `~/.yoake/policy.yaml` that blocks
-force-pushes to main and `rm -rf ~`, and watches (logs, without blocking
-yet) secrets files, `curl | sh` and deploys. Edit it to suit; the
-[guide](https://github.com/rayaan2003/yoake/blob/master/docs/guide.md#claude-code)
-explains the rules.
-
-For a Python agent, `pip install yoake` into its environment and wrap
-a tool:
+yoake wraps the tools your agent calls. Before a tool runs, its call is
+checked against a short policy; calls the policy marks for approval are
+posted to a Slack channel, and only the people you list can approve or
+reject them. Every decision and every outcome goes into a local log.
 
 ```python
-from yoake import Action, PolicyEngine, Rule, guard
+import os
 
-policy = PolicyEngine()
-policy.add_rule(Rule("delete_*", Action.BLOCK, reason="irreversible"))
+from yoake import AuditLogger, guard
+from yoake.approval.slack import SlackApprovalHandler
+from yoake.config import policy_from_yaml_string
 
-delete_customer = guard(delete_customer, policy=policy)
+policy = policy_from_yaml_string("""
+rules:
+  - tool: send_email
+    action: approve
+    reason: outbound email needs a person
+""")
+approvals = SlackApprovalHandler(
+    os.environ["SLACK_BOT_TOKEN"],
+    "C0123ABC",                # the channel's id
+    approvers=["U024BE7LH"],   # only these people can decide
+)
+
+send_email = guard(send_email, policy=policy, audit=AuditLogger(), approval_handler=approvals)
 ```
 
-Or put the proxy in front of an MCP server, with no code:
+Your agent calls `send_email` as before. yoake posts the call and its
+arguments to the channel and waits:
+
+- a listed approver reacts ✅: the tool runs;
+- a listed approver reacts ❌: it doesn't, and the call raises `BlockedByPolicy`
+  with the reason;
+- nobody on the list answers within 5 minutes: it doesn't run either.
+
+The same works for LangGraph, the OpenAI Agents SDK and the Claude Agent
+SDK through their adapters, which hand the reason back to the model
+instead of raising ([frameworks](https://github.com/rayaan2003/yoake/blob/master/docs/guide.md#frameworks)).
+
+## Try it
+
+[examples/slack_approval.py](https://github.com/rayaan2003/yoake/blob/master/examples/slack_approval.py)
+is the code above with a stand-in email tool that only prints, so nothing
+is sent. Set up Slack (below), then:
 
 ```bash
-claude mcp add filesystem -- yoake mcp-proxy --policy ~/.yoake/policy.yaml \
-  -- npx -y @modelcontextprotocol/server-filesystem ~/notes
+pip install "yoake[slack]"
+export SLACK_BOT_TOKEN=xoxb-...
+python examples/slack_approval.py --channel C0123ABC --approver U024BE7LH
 ```
 
-Then see what happened:
+It asks three times: approve the first, reject the second and leave the
+third alone until it times out (60 seconds in the example).
 
-```bash
-yoake digest --since 8h
+```
+Asked Slack about email 1 of 3: react ✅ to approve it
+  [mock] sent to ana@example.com: Your refund
+
+Asked Slack about email 2 of 3: react ❌ to reject it
+  not sent: approval denied (outbound email needs a person)
+
+Asked Slack about email 3 of 3: don't react, let it time out
+  not sent: approval denied (outbound email needs a person)
+
+What the audit log recorded:
+  call e3607c61  approved   slack:U024BE7LH
+  call e3607c61  completed
+  call 8550af4b  denied     slack:U024BE7LH
+  call ad45237a  denied     no answer
 ```
 
-And if something looks wrong, `yoake stop` blocks every tool call until
-`yoake resume`.
+## Set up Slack
 
-Works with Claude Code, LangGraph, the OpenAI Agents SDK, the Claude Agent
-SDK, plain Python functions and any MCP client.
+yoake reads emoji reactions with a bot token; there's no webhook or
+server to run.
+
+1. At [api.slack.com/apps](https://api.slack.com/apps), choose **Create New
+   App**, then **From scratch**, and pick your workspace.
+2. Under **OAuth & Permissions**, add two **Bot Token Scopes**:
+   `chat:write` (to post the request) and `reactions:read` (to see the
+   answer).
+3. **Install to Workspace**, then copy the **Bot User OAuth Token**
+   (`xoxb-...`) into `SLACK_BOT_TOKEN`.
+4. In the channel, run `/invite @your-app-name`. The channel's id
+   (`C0123ABC`) is at the bottom of its details panel.
+5. For each approver, open their profile, then **⋮**, then **Copy member
+   ID** (`U024BE7LH`).
+
+## What gets recorded
+
+Each call's events share a `call_id` in `yoake_audit.jsonl` (in the
+current directory, or `AuditLogger(log_path=...)`):
+
+| You see | It means |
+|---|---|
+| `approved` by `slack:U…`, then `completed` | approved, and the function returned |
+| `approved` by `slack:U…`, then `failed` with the error | approved, and the function raised |
+| `denied` by `slack:U…` | rejected; the function never ran |
+| `denied` with no approver | nobody on the list answered in time; it never ran |
+
+Email addresses, US phone and social security numbers, card numbers and
+common API keys in the args are masked in the log. `yoake digest yoake_audit.jsonl` summarises it, and `yoake
+verify-audit yoake_audit.jsonl` checks that no entry was edited or removed.
+
+## How it behaves
+
+- **Who can decide.** Only the ids in `approvers`; other people's reactions
+  are ignored. Leave `approvers` out and anyone in the channel can decide.
+  If ✅ and ❌ are both there, ❌ wins.
+- **Waiting.** The call blocks until there's an answer, checking every 5
+  seconds for up to 5 minutes; both are settings (`poll_interval`,
+  `timeout`). Your process has to keep running while it waits: there's no
+  pause-and-resume, and if the process stops, the call never runs. For
+  approvals that may take hours, use your framework's own (below).
+- **No answer, or Slack failing,** means the tool doesn't run. If posting to
+  Slack or reading reactions raises an error, the call raises it too, and
+  that call has no entry in the log.
+- **`completed` means your function returned without raising.** It isn't
+  proof the email arrived or the write took effect, and `failed` doesn't
+  prove it didn't: a call can time out after the other side acted.
+- **What reviewers see.** The args are posted to Slack as they are; pass
+  `redact_args=True` to mask PII and secrets there too.
+- **What's checked.** Only the tools you wrap. Anything your agent does
+  another way isn't seen or recorded.
+- **The log** is local. Its hash chain shows an entry was edited, removed or
+  reordered, but whoever can rewrite the whole file can recompute it.
+
+## More
+
+- **Rules beyond approval**: block a tool outright, match on argument
+  values, or cap how often a tool runs. Those
+  [limits](https://github.com/rayaan2003/yoake/blob/master/docs/guide.md#limits)
+  count within one process and start again from zero when it restarts.
+- **`yoake stop`** blocks every tool call yoake guards on the machine until
+  `yoake resume`. The opt-in breaker does the same by itself after a number
+  of blocked or denied calls in a window: repeated policy rejections, not
+  failed tools.
+- **Claude Code**: `yoake install claude-code` puts its tool calls through
+  the same policy via hooks
+  ([guide](https://github.com/rayaan2003/yoake/blob/master/docs/guide.md#claude-code)).
+  Rules on Bash commands match the command's text, so they aren't a sandbox.
+- **Any MCP client**: `yoake mcp-proxy` in front of an MCP server
+  ([guide](https://github.com/rayaan2003/yoake/blob/master/docs/guide.md#mcp-proxy)).
+
+## Other tools for nearby jobs
+
+- **Approvals that pause and resume later**: LangGraph's `interrupt()` and
+  the OpenAI Agents SDK's `needs_approval` stop a run and pick it up again,
+  however long the answer takes; you build how people are told and answer.
+- **Blocking destructive shell commands in coding agents**:
+  [cc-safety-net](https://github.com/kenryu42/cc-safety-net) parses what a
+  command does rather than matching its text, and works with many coding
+  agents.
+- **Claude Code's own rules**: `deny` permission rules apply in every
+  permission mode
+  ([docs](https://code.claude.com/docs/en/permission-modes)), and
+  `claude agents` shows which background sessions are running, waiting on
+  you or finished.
 
 ## Docs
 

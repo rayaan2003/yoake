@@ -167,11 +167,15 @@ def test_limits_count_per_session(hooks):
     assert hooks(pre("Bash", {"command": "ls"}, "t2", session="s2")) == {}
 
 
-def test_breaker_counts_failures_across_hook_calls(hooks, stop_file):
-    hooks.policy_yaml = "breaker: {trip_after: 2, within: 10m}\n"
+def test_breaker_counts_blocked_calls_across_hook_calls(hooks, stop_file):
+    hooks.policy_yaml = BLOCK_RM + "breaker: {trip_after: 2, within: 10m}\n"
     for n in range(2):
-        hooks(pre("Bash", {"command": "pytest"}, f"t{n}"))
-        hooks(failure("Bash", f"t{n}", "Exit code 1"))
+        hooks(pre("Bash", {"command": "pytest"}, f"f{n}"))
+        hooks(failure("Bash", f"f{n}", "Exit code 1"))
+    assert not stop_file.exists(), "failing tests while debugging mustn't trip it"
+
+    for n in range(2):
+        hooks(pre("Bash", {"command": "rm -rf /"}, f"t{n}"))
 
     assert stop_file.exists()
     output = hooks(pre("Read", {"file_path": "/f"}, "t9"))

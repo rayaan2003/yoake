@@ -355,29 +355,11 @@ def test_card_leads_with_a_stop_in_force():
     assert message["text"].startswith("yoake digest: STOPPED, ")
 
 
-def test_a_call_failing_again_and_again_is_flagged():
-    events = [
-        event("allowed", n, call_id=f"c{n}", session_id="0123456789ab", tool_name="Bash",
-              args={"command": "pytest -q"})
-        for n in range(4)
-    ] + [
-        event("failed", n + 0.5, call_id=f"c{n}", session_id="0123456789ab", tool_name="Bash")
-        for n in range(4)
-    ]
-    digest = summarize(events, since=0, until=10)
-
-    assert [(loop.tool_name, loop.args, loop.failures) for loop in digest.loops] == [
-        ("Bash", {"command": "pytest -q"}, 4)
-    ]
-    assert flat(card(render_text(digest, INTACT))[2:]) == (
-        "Try - Bash `pytest -q` failed 4 times in session 01234567: a `breaker:` in the "
-        "policy stops a loop like this"
-    )
-
-
-def test_two_failures_are_not_a_loop():
-    events = [event("failed", n, tool_name="Bash", args={"command": "make"}) for n in range(2)]
-    assert summarize(events, since=0, until=10).loops == []
+def test_repeated_failures_get_no_suggestion():
+    """Failing and retrying is how agents debug; the breaker doesn't count it."""
+    events = [event("failed", n, tool_name="Bash", args={"command": "pytest -q"}) for n in range(5)]
+    lines = render_text(summarize(events, since=0, until=10), INTACT).splitlines()
+    assert not any(line.startswith("Try") for line in lines)
 
 
 def test_tips_for_unanswered_approvals_and_watching_rules():
@@ -393,9 +375,10 @@ def test_tips_for_unanswered_approvals_and_watching_rules():
 
     tips = card(render_text(digest, INTACT))[2:]
 
-    assert tips[0].startswith("Try     - 1 approval got no answer")
+    assert tips[0].startswith("Try     - 1 approval timed out")
     assert flat(tips) == (
-        "Try - 1 approval got no answer: for runs nobody watches, use `--approval slack` "
+        "Try - 1 approval timed out with no answer and was refused: check a listed reviewer "
+        "is watching, or allow longer "
         "- A watching rule would have stopped 2 calls (touches .env): delete its "
         "`shadow: true` to enforce it, or narrow it if they were fine"
     )
@@ -426,24 +409,19 @@ def test_at_most_three_tips():
     assert len([ln for ln in lines if "- A watching rule" in ln]) == 3
 
 
-def test_slack_tips_escape_what_the_agent_sent():
-    events = [
-        event("failed", n, tool_name="Bash", args={"command": "echo <!channel> `x`"})
-        for n in range(3)
-    ]
+def test_slack_tips_escape_what_a_reason_contains():
+    events = [event("would_block", n, reason="matches <!channel> `x`") for n in range(2)]
     message = render_slack(summarize(events, 0, 10), INTACT)
 
     assert_slack_accepts(message)
     text = slack_text(message)
     assert "<!channel>" not in text
-    assert "• Bash `echo &lt;!channel&gt; 'x'` failed 3 times" in text
+    assert "(matches &lt;!channel&gt; `x`)" in text
 
 
 def test_html_card_shows_code_spans_and_escapes():
-    events = [
-        event("failed", n, tool_name="Bash", args={"command": "echo '<b>'"}) for n in range(3)
-    ]
+    events = [event("would_block", 1, reason="reads '<b>'")]
     html = render_html(summarize(events, 0, 10), INTACT)
 
-    assert "Bash <code>echo &#x27;&lt;b&gt;&#x27;</code> failed 3 times" in html
+    assert "(reads &#x27;&lt;b&gt;&#x27;): delete its <code>shadow: true</code>" in html
     assert "<b>" not in html

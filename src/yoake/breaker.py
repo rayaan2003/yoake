@@ -1,6 +1,10 @@
 """The breaker: stops every tool call (see yoake.stop) after too many
-blocked, denied or failed calls in a window, a sign the agent is stuck in
-a loop or going wrong while nobody is watching.
+blocked or denied calls in a window, an agent that keeps trying what the
+policy, or its reviewers, refuse.
+
+Calls that ran and failed don't count: failing and retrying is how an
+agent debugs, and the breaker can't tell that from being stuck. It says
+nothing about whether work is stuck or finished.
 """
 
 from __future__ import annotations
@@ -17,13 +21,13 @@ from yoake.stop import current_stop, stop
 
 _log = logging.getLogger("yoake")
 
-_TROUBLE = ("blocked", "denied", "failed")
+_TROUBLE = ("blocked", "denied")
 
 
 @dataclass(eq=False)
 class Breaker:
-    """Trips after `trip_after` blocked, denied or failed calls within
-    `within` seconds, counted across every AuditLogger it watches. Tripping
+    """Trips after `trip_after` blocked or denied calls within `within`
+    seconds, counted across every AuditLogger it watches. Tripping
     writes the stop file, so it stops every agent on the machine and stays
     stopped until `yoake resume`."""
 
@@ -39,7 +43,7 @@ class Breaker:
     def describe(self) -> str:
         calls = "call" if self.trip_after == 1 else "calls"
         return (
-            f"{self.trip_after} blocked, denied or failed {calls} "
+            f"{self.trip_after} blocked or denied {calls} "
             f"in {duration_text(self.within)}"
         )
 
